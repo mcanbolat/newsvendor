@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ordering Study · Researcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="../vendor/chart.umd.min.js"></script>
+<style>
+  :root{ --paper:#f2f5f4; --card:#fff; --ink:#191919; --muted:#666; --rule:#d5dedb;
+         --accent:#1f6f78; --soft:#e6efed; --bad:#a33a2a; --high:#257de0; --low:#f47230; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:3px double var(--ink);background:var(--card)}
+  header h1{font-family:Fraunces,Georgia,serif;font-size:22px;margin:0}
+  header .who{color:var(--muted);font-size:13px}
+  main{display:grid;grid-template-columns:340px 1fr;gap:18px;padding:18px 24px;max-width:1440px;margin:0 auto}
+  @media (max-width:900px){ main{grid-template-columns:1fr} }
+  .card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:16px;margin-bottom:16px}
+  h2{font-family:Fraunces,Georgia,serif;font-size:18px;margin:0 0 10px}
+  h3{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:0 0 8px}
+  label{display:block;font-weight:600;font-size:12px;margin:9px 0 3px;color:var(--muted)}
+  label.chk{display:flex;gap:6px;align-items:center;font-weight:500;color:var(--ink)} label.chk input{width:auto}
+  input,select{width:100%;font:inherit;padding:7px 8px;border:1px solid var(--rule);border-radius:6px;background:#fff}
+  fieldset{border:1px solid var(--rule);border-radius:8px;padding:4px 10px 10px;margin:12px 0 0}
+  legend{font-size:12px;font-weight:700;padding:0 4px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{font:inherit;font-weight:600;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;background:var(--accent);color:#fff}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+  button.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+  button.sm{padding:5px 10px;font-size:12px}
+  .full{width:100%;margin-top:12px}
+  .err{color:var(--bad);font-size:13px;margin-top:6px;min-height:1em}
+  .muted{color:var(--muted);font-size:13px}
+  .hidden{display:none!important}
+  .demo{background:#fff4c2;border:1px solid #e4cf6a;color:#5b4b00;font-size:13px;padding:8px 24px}
+  .sess{padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent;margin-bottom:4px}
+  .sess:hover{background:var(--soft)} .sess.active{background:var(--soft);border-color:var(--rule)}
+  .sess .code{font-weight:700;font-family:ui-monospace,Menlo,monospace}
+  .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;margin-left:6px}
+  .pill.open{background:#dcefdc;color:#2f6b3a} .pill.closed{background:#eee;color:#666}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .link{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#fff;border:1px solid var(--rule);border-radius:6px;padding:6px 8px;word-break:break-all;flex:1;min-width:260px}
+  .preview{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:12px;margin-top:10px;font-variant-numeric:tabular-nums}
+  table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+  table.t th,table.t td{padding:5px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+  table.t th:first-child,table.t td:first-child{text-align:left}
+  table.t th{font-size:12px;color:var(--muted);font-weight:600}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px} @media (max-width:1100px){ .grid2{grid-template-columns:1fr} }
+  .chartbox{position:relative;height:300px}
+  .scroll{max-height:420px;overflow:auto}
+  .settings{font-size:12px;color:var(--muted);margin-bottom:12px}
+</style>
+</head>
+<body>
+<div id="demoBanner" class="demo hidden">Demo mode: simulated data, nothing is saved. Add Supabase keys in <code>config.js</code> (or remove <code>?demo=1</code>) to use real data.</div>
+<header><h1>Ordering Study · Researcher</h1><div class="who"><span id="who"></span> <button class="ghost sm hidden" id="logoutBtn">Log out</button></div></header>
+
+<main id="loginView" class="hidden" style="grid-template-columns:minmax(0,380px);justify-content:center">
+  <div class="card">
+    <h2>Log in</h2>
+    <p class="muted">Use the same Supabase login as the newsvendor game.</p>
+    <label>Email</label><input id="email" type="email" autocomplete="username">
+    <label>Password</label><input id="pw" type="password" autocomplete="current-password">
+    <button class="full" id="loginBtn">Log in</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</main>
+
+<main id="appView" class="hidden">
+  <aside>
+    <div class="card"><h2>Studies</h2><div id="list"></div><div class="err" id="listErr"></div></div>
+    <div class="card">
+      <h2>New study</h2>
+      <form id="newForm">
+        <div class="row2">
+          <div><label>Code</label><input name="code" required pattern="[A-Za-z0-9]{3,16}"></div>
+          <div><label>Rounds</label><input name="n_rounds" type="number" min="1" max="100" value="30"></div>
+        </div>
+        <label>Title (researcher only)</label><input name="title" value="Attention in the newsvendor problem">
+        <fieldset><legend>Parameters (points)</legend>
+          <div class="row2">
+            <div><label>Selling price p</label><input name="price" type="number" min="1" value="20"></div>
+            <div><label>Salvage value s</label><input name="salvage" type="number" min="0" value="4"></div>
+            <div><label>Unit cost, CR-high arm</label><input name="cost_high_cr" type="number" min="0" value="8"></div>
+            <div><label>Unit cost, CR-low arm</label><input name="cost_low_cr" type="number" min="0" value="16"></div>
+            <div><label>Demand min</label><input name="demand_min" type="number" min="0" value="0"></div>
+            <div><label>Demand max</label><input name="demand_max" type="number" min="1" value="200"></div>
+          </div>
+          <label>Arms</label>
+          <select name="arm_mode"><option value="random">Both, balanced random</option><option value="low">CR-low arm only</option><option value="high">CR-high arm only</option></select>
+        </fieldset>
+        <fieldset><legend>Payment</legend>
+          <div class="row2">
+            <div><label>$ per 1,000 pts, CR-high</label><input name="bonus_per_1000_high" type="number" min="0" step="0.001" value="0.075"></div>
+            <div><label>$ per 1,000 pts, CR-low</label><input name="bonus_per_1000_low" type="number" min="0" step="0.001" value="0.65"></div>
+          </div>
+          <label>Bonus cap ($)</label><input name="bonus_cap" type="number" min="0" step="0.01" value="3.00">
+          <label>Completion URL</label><input name="completion_url" value="https://app.prolific.com/submissions/complete?cc=XXXXXXX">
+        </fieldset>
+        <label class="chk"><input name="require_hover" type="checkbox" checked> Require a mouse or touchpad (block phones)</label>
+        <div class="preview" id="preview"></div>
+        <button class="full" type="submit">Create study</button>
+        <div class="err" id="newErr"></div>
+      </form>
+    </div>
+  </aside>
+
+  <section>
+    <div class="card" id="empty"><span class="muted">Create or select a study.</span></div>
+    <div id="detail" class="hidden">
+      <div class="toolbar">
+        <h2 style="margin:0" id="dTitle"></h2>
+        <button class="ghost sm" id="toggleOpen"></button>
+        <label class="chk" style="margin:0"><input type="checkbox" id="auto" checked> Live (15s)</label>
+        <button class="ghost sm" id="refreshBtn">Refresh</button>
+      </div>
+      <div class="settings" id="dSettings"></div>
+      <div class="card">
+        <h3>Participant links</h3>
+        <label>Prolific study URL (paste into Prolific; it fills in the IDs)</label>
+        <div class="toolbar" style="margin:0"><div class="link" id="linkProlific"></div><button class="ghost sm" data-copy="linkProlific">Copy</button></div>
+        <label>Lab link (participants type their ID)</label>
+        <div class="toolbar" style="margin:0"><div class="link" id="linkLab"></div><button class="ghost sm" data-copy="linkLab">Copy</button>
+          <a class="muted" id="linkTry" target="_blank">Try it in demo mode</a></div>
+      </div>
+
+      <div class="card">
+        <h3>By arm</h3>
+        <table class="t" id="armTable"></table>
+        <div class="muted" style="margin-top:6px">PTC = pull-to-centre, (order − Q*) / (mean demand − Q*): 0 = orders at Q*, 1 = orders at mean demand. Dwell shares are of all box-open time. Finished participants and all their rounds.</div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h3>Mean order by round</h3>
+          <div class="chartbox"><canvas id="cRound"></canvas></div>
+          <div class="muted" style="margin-top:6px">Dashed: Q* for each arm. Grey dotted: mean demand.</div>
+        </div>
+        <div class="card">
+          <h3>Attention to cost and salvage vs pull-to-centre</h3>
+          <div class="chartbox"><canvas id="cScatter"></canvas></div>
+          <div class="muted" style="margin-top:6px">One dot per participant with at least 1 round. x: share of box-open time on Unit cost + Salvage value. y: mean PTC.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar" style="justify-content:space-between"><h3 style="margin:0">Participants</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="sm" id="csvDec">Decisions CSV</button>
+            <button class="ghost sm" id="csvEv">Box events CSV</button>
+            <button class="ghost sm" id="csvPart">Participants CSV</button>
+            <button class="ghost sm" id="csvBonus" title="participant_id,amount for Prolific bulk bonus">Prolific bonus CSV</button>
+          </div></div>
+        <div class="scroll"><table class="t" id="partTable"></table></div>
+      </div>
+      <div style="text-align:right"><button class="danger sm" id="deleteBtn">Delete study and its data</button></div>
+    </div>
+  </section>
+</main>
+
+<script src="../config.js" onerror="void 0"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cfg = window.NV_CONFIG || {};
+const qs = new URLSearchParams(location.search);
+const DEMO = qs.get("demo") === "1" || !cfg.SUPABASE_URL || /YOUR-PROJECT/.test(cfg.SUPABASE_URL) || !cfg.SUPABASE_KEY;
+const COL = { high: "#257de0", low: "#f47230" };
+const BOXES = ["price","cost","salvage","mean","range","history"];
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const f = (x, d = 0) => x === null || x === undefined || Number.isNaN(x) ? "–" : Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+// ---------- model (mirrors news_schema.sql) ----------
+const cost = (s, arm) => arm === "high" ? +s.cost_high_cr : +s.cost_low_cr;
+const cr = (s, arm) => (s.price - cost(s, arm)) / (s.price - s.salvage);
+const qstar = (s, arm) => Math.max(+s.demand_min, Math.ceil(cr(s, arm) * (s.demand_max - s.demand_min + 1) - 1 + +s.demand_min));
+const mu = s => (+s.demand_min + +s.demand_max) / 2;
+// expected profit of order Q, demand uniform on [a, b] (continuous approximation)
+const expProfit = (s, arm, Q) => { const a = +s.demand_min, b = +s.demand_max, x = Math.min(Math.max(Q, a), b);
+  const eMin = x - (x - a) ** 2 / (2 * (b - a)); return (s.price - s.salvage) * eMin - (cost(s, arm) - s.salvage) * Q; };
+
+// ---------- data layer ----------
+let sb = null;
+const api = DEMO ? demoApi() : supabaseApi();
+function supabaseApi() {
+  const all = async (view, code, cols = "*") => { let out = [], from = 0;
+    for (;;) { const r = await sb.from(view).select(cols).eq("study_code", code).range(from, from + 999);
+      if (r.error) throw r.error; out = out.concat(r.data); if (r.data.length < 1000) return out; from += 1000; } };
+  return {
+    async init() {
+      await new Promise((ok, bad) => { const s = document.createElement("script"); s.src = "../vendor/supabase.js"; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+      sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
+      const { data } = await sb.auth.getSession(); return data.session?.user || null;
+    },
+    async login(email, pw) { const { data, error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error; return data.user; },
+    async logout() { await sb.auth.signOut(); },
+    async studies() { const { data, error } = await sb.from("mnv_studies").select("*").order("created_at", { ascending: false });
+      if (error) throw new Error(/mnv_studies/.test(error.message) ? "The study tables are missing. Run news/news_schema.sql in the Supabase SQL Editor." : error.message); return data; },
+    async create(row) { const { data, error } = await sb.from("mnv_studies").insert(row).select().single(); if (error) throw error; return data; },
+    async setOpen(id, open) { const { error } = await sb.from("mnv_studies").update({ is_open: open }).eq("id", id); if (error) throw error; },
+    async remove(id) { const { error } = await sb.from("mnv_studies").delete().eq("id", id); if (error) throw error; },
+    async participants(code) { return all("v_mnv_participants", code); },
+    async decisions(code) { return all("v_mnv_decisions", code); },
+    async events(code) { return all("v_mnv_events", code); }
+  };
+}
+function demoApi() {
+  // Simulated participants: attention to cost+salvage lowers pull-to-centre (the hypothesis), plus noise.
+  const S = { id: "demo", code: "DEMO", title: "Simulated study", price: 20, salvage: 4, cost_high_cr: 8, cost_low_cr: 16, demand_min: 0, demand_max: 200,
+              n_rounds: 30, arm_mode: "random", bonus_per_1000_high: .075, bonus_per_1000_low: .65, bonus_cap: 3, completion_url: "", require_hover: true, is_open: true, created_at: new Date().toISOString() };
+  const rn = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  const demand = Array.from({ length: 30 }, () => Math.floor(Math.random() * 201));
+  const parts = [], decs = [];
+  for (let i = 0; i < 60; i++) {
+    const arm = i % 2 ? "high" : "low", att = Math.min(.6, Math.max(.02, .22 + rn() * .2)), ptc0 = Math.max(-.2, .85 - 1.6 * att + rn() * .25);
+    const id = "p" + i, qs_ = qstar(S, arm), rounds = i < 56 ? 30 : 8 + i % 10; let tot = 0; const rows = [];
+    for (let r = 1; r <= rounds; r++) {
+      const q = Math.round(Math.min(200, Math.max(0, qs_ + (ptc0 + rn() * .3) * (mu(S) - qs_)))), d = demand[r - 1];
+      const prof = S.price * Math.min(q, d) + S.salvage * Math.max(q - d, 0) - cost(S, arm) * q; tot += prof;
+      const tot_ms = 4000 + Math.random() * 6000 * Math.exp(-r / 15), dw = {};
+      const w = { price: .15, cost: att * .6, salvage: att * .4, mean: .35 - att * .3, range: .2, history: .1 + Math.random() * .1 };
+      BOXES.forEach(b => dw["dwell_" + b] = Math.round(tot_ms * w[b] * (0.6 + Math.random() * .8)));
+      const dt = BOXES.reduce((s, b) => s + dw["dwell_" + b], 0);
+      rows.push({ study_code: "DEMO", participant_id: id, prolific_pid: "5f" + (1e6 + i), arm, critical_ratio: cr(S, arm), unit_cost: cost(S, arm), qstar: qs_, mean_demand: 100,
+        round: r, order_qty: q, demand: d, profit: prof, ptc: (q - qs_) / (100 - qs_), decision_ms: Math.round(tot_ms * 1.5), ...dw, dwell_total: dt,
+        share_cost_salvage: (dw.dwell_cost + dw.dwell_salvage) / dt, opens_cost: Math.random() < .3 + att ? 1 : 0, opens_salvage: Math.random() < .2 + att ? 1 : 0 });
+    }
+    decs.push(...rows);
+    const sum = k => rows.reduce((s, x) => s + x[k], 0);
+    parts.push({ study_code: "DEMO", participant_id: id, prolific_pid: "5f" + (1e6 + i), arm, unit_cost: cost(S, arm), qstar: qstar(S, arm), rounds_done: rounds,
+      total_profit: rounds === 30 ? tot : null, bonus: rounds === 30 ? Math.min(3, Math.max(0, Math.round(tot * (arm === "high" ? .075 : .65) / 10) / 100)) : null,
+      finished_at: rounds === 30 ? S.created_at : null, mean_order: mean(rows.map(x => x.order_qty)), mean_ptc: mean(rows.map(x => x.ptc)),
+      share_cost_salvage: (sum("dwell_cost") + sum("dwell_salvage")) / sum("dwell_total"), mean_decision_ms: mean(rows.map(x => x.decision_ms)),
+      frac_rounds_cost_opened: mean(rows.map(x => x.opens_cost)), quiz_errors: Math.floor(Math.random() * 3), intro_ms: 120000 });
+  }
+  let studies = [S];
+  return { async init() { return { email: "demo@example.edu" }; }, async login() { return { email: "demo@example.edu" }; }, async logout() {},
+    async studies() { return studies; },
+    async create(row) { const s = { ...S, ...row, id: "s" + Date.now(), created_at: new Date().toISOString(), is_open: true }; studies = [s, ...studies]; return s; },
+    async setOpen(id, o) { studies.find(s => s.id === id).is_open = o; }, async remove(id) { studies = studies.filter(s => s.id !== id); },
+    async participants(code) { return code === "DEMO" ? parts : []; }, async decisions(code) { return code === "DEMO" ? decs : []; },
+    async events() { return []; } };
+}
+
+// ---------- UI ----------
+let studies = [], cur = null, timer = null, charts = {}, lastP = [], lastD = [];
+function studyRowFromForm() {
+  const F = new FormData($("newForm")), n = k => Number(F.get(k));
+  return { code: String(F.get("code") || "").trim().toUpperCase(), title: F.get("title"), n_rounds: n("n_rounds"), price: n("price"), salvage: n("salvage"),
+    cost_high_cr: n("cost_high_cr"), cost_low_cr: n("cost_low_cr"), demand_min: n("demand_min"), demand_max: n("demand_max"), arm_mode: F.get("arm_mode"),
+    bonus_per_1000_high: n("bonus_per_1000_high"), bonus_per_1000_low: n("bonus_per_1000_low"), bonus_cap: n("bonus_cap"),
+    completion_url: String(F.get("completion_url")).trim(), require_hover: F.get("require_hover") === "on" };
+}
+function preview() {
+  const s = studyRowFromForm();
+  if (!(s.salvage < s.cost_high_cr && s.cost_high_cr < s.price && s.salvage < s.cost_low_cr && s.cost_low_cr < s.price && s.demand_max > s.demand_min)) {
+    $("preview").innerHTML = "Need salvage &lt; cost &lt; price for both arms, and demand max &gt; min."; return; }
+  $("preview").innerHTML = ["high", "low"].map(a => { const Q = qstar(s, a), ep = expProfit(s, a, Q) * s.n_rounds, rate = a === "high" ? s.bonus_per_1000_high : s.bonus_per_1000_low;
+    return `<b>CR-${a}</b>: CR ${f(cr(s, a), 3)}, Q* ${Q}, mean demand ${f(mu(s), 1)}. Expected total at Q*: ${f(ep)} pts → bonus $${f(Math.min(s.bonus_cap, Math.max(0, ep * rate / 1000)), 2)}; at mean demand: $${f(Math.min(s.bonus_cap, Math.max(0, expProfit(s, a, mu(s)) * s.n_rounds * rate / 1000)), 2)}`; }).join("<br>");
+}
+$("newForm").addEventListener("input", preview);
+$("newForm").onsubmit = async e => {
+  e.preventDefault(); $("newErr").textContent = "";
+  try { const s = await api.create(studyRowFromForm()); await loadList(); select(s.id); }
+  catch (err) { $("newErr").textContent = /duplicate|unique/.test(err.message) ? "That code is already used." : err.message; }
+};
+
+async function loadList() {
+  try { studies = await api.studies(); $("listErr").textContent = ""; } catch (err) { $("listErr").textContent = err.message; studies = []; }
+  $("list").innerHTML = studies.map(s => `<div class="sess ${cur && cur.id === s.id ? "active" : ""}" data-id="${s.id}"><span class="code">${esc(s.code)}</span>
+     <span class="pill ${s.is_open ? "open" : "closed"}">${s.is_open ? "open" : "closed"}</span><div class="muted">${esc(s.title)}</div></div>`).join("") || `<span class="muted">No studies yet.</span>`;
+  document.querySelectorAll(".sess").forEach(el => el.onclick = () => select(el.dataset.id));
+}
+function select(id) {
+  cur = studies.find(s => s.id === id); if (!cur) return;
+  document.querySelectorAll(".sess").forEach(el => el.classList.toggle("active", el.dataset.id === id));
+  $("empty").classList.add("hidden"); $("detail").classList.remove("hidden");
+  $("dTitle").textContent = cur.code + " · " + cur.title;
+  $("toggleOpen").textContent = cur.is_open ? "Close study" : "Reopen study";
+  $("dSettings").innerHTML = `p = ${cur.price}, s = ${cur.salvage}, demand U{${cur.demand_min}…${cur.demand_max}}, ${cur.n_rounds} rounds ·
+    CR-high: c = ${cur.cost_high_cr}, CR ${f(cr(cur, "high"), 3)}, Q* ${qstar(cur, "high")} · CR-low: c = ${cur.cost_low_cr}, CR ${f(cr(cur, "low"), 3)}, Q* ${qstar(cur, "low")} ·
+    arms: ${cur.arm_mode} · bonus $${cur.bonus_per_1000_high}/$${cur.bonus_per_1000_low} per 1,000 pts, cap $${cur.bonus_cap}`;
+  const base = location.href.replace(/admin\.html.*$/, "").replace(/\?.*$/, "");
+  $("linkProlific").textContent = `${base}?s=${cur.code}&PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}`;
+  $("linkLab").textContent = `${base}?s=${cur.code}`;
+  $("linkTry").href = `${base}?demo=1`;
+  refresh();
+}
+$("toggleOpen").onclick = async () => { await api.setOpen(cur.id, !cur.is_open); await loadList(); select(cur.id); };
+$("deleteBtn").onclick = async () => {
+  if (prompt(`This deletes study ${cur.code} and ALL its data. Type the code to confirm.`) !== cur.code) return;
+  await api.remove(cur.id); cur = null; $("detail").classList.add("hidden"); $("empty").classList.remove("hidden"); loadList();
+};
+document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => navigator.clipboard.writeText($(b.dataset.copy).textContent).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1200); }));
+$("refreshBtn").onclick = () => refresh();
+$("auto").onchange = () => schedule();
+function schedule() { clearTimeout(timer); if ($("auto").checked && cur) timer = setTimeout(refresh, 15000); }
+
+async function refresh() {
+  if (!cur) return;
+  try { [lastP, lastD] = await Promise.all([api.participants(cur.code), api.decisions(cur.code)]); render(); }
+  catch (err) { $("dSettings").textContent = err.message; }
+  schedule();
+}
+
+function render() {
+  const P = lastP, D = lastD, s = cur;
+  // arm table
+  const rows = ["high", "low"].map(a => {
+    const ps = P.filter(p => p.arm === a), fin = ps.filter(p => p.finished_at), finIds = new Set(fin.map(p => p.participant_id));
+    const ds = D.filter(d => d.arm === a && finIds.has(d.participant_id));
+    const tot = k => ds.reduce((x, d) => x + (d[k] || 0), 0), dt = tot("dwell_total") || null;
+    const share = b => dt ? tot("dwell_" + b) / dt * 100 : null;
+    return `<tr><td><span class="sw" style="background:${COL[a]}"></span>CR-${a} (${f(cr(s, a), 2)})</td><td>${ps.length}</td><td>${fin.length}</td><td>${qstar(s, a)}</td>
+      <td>${f(mean(ds.map(d => d.order_qty)), 1)}</td><td>${f(mean(ds.map(d => +d.ptc)), 2)}</td>
+      ${BOXES.map(b => `<td>${f(share(b), 1)}</td>`).join("")}
+      <td>${f(mean(ds.map(d => d.decision_ms)) / 1000, 1)}</td><td>${f(mean(fin.map(p => +p.bonus)), 2)}</td></tr>`;
+  });
+  $("armTable").innerHTML = `<tr><th>Arm</th><th>Joined</th><th>Finished</th><th>Q*</th><th>Mean order</th><th>Mean PTC</th>
+    ${BOXES.map(b => `<th>% ${b}</th>`).join("")}<th>Secs/round</th><th>Mean bonus $</th></tr>` + rows.join("");
+
+  // order by round
+  const N = s.n_rounds, labels = Array.from({ length: N }, (_, i) => i + 1);
+  const byRound = a => labels.map(r => mean(D.filter(d => d.arm === a && d.round === r).map(d => d.order_qty)));
+  const line = (label, data, color, dash, extra = {}) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, borderDash: dash || [], spanGaps: true, ...extra });
+  const ds1 = [line("CR-high mean order", byRound("high"), COL.high), line("CR-low mean order", byRound("low"), COL.low),
+               line("Q* CR-high", labels.map(() => qstar(s, "high")), COL.high, [6, 4], { borderWidth: 1.5 }),
+               line("Q* CR-low", labels.map(() => qstar(s, "low")), COL.low, [6, 4], { borderWidth: 1.5 }),
+               line("Mean demand", labels.map(() => mu(s)), "#999", [2, 3], { borderWidth: 1.5 })];
+  draw("cRound", { type: "line", data: { labels, datasets: ds1 }, options: { ...baseOpts("Round", "Units ordered"), scales: axes("Round", "Units ordered", s.demand_min, s.demand_max) } });
+
+  // scatter
+  const pts = a => P.filter(p => p.arm === a && p.rounds_done > 0 && p.share_cost_salvage !== null)
+                    .map(p => ({ x: +p.share_cost_salvage * 100, y: +p.mean_ptc, id: p.prolific_pid || p.lab_id }));
+  draw("cScatter", { type: "scatter", data: { datasets: ["high", "low"].map(a => ({ label: "CR-" + a, data: pts(a), backgroundColor: COL[a], borderColor: "#fff", borderWidth: 2, pointRadius: 5, pointHoverRadius: 7 })) },
+    options: { ...baseOpts(), scales: axes("% of box time on cost + salvage", "Mean PTC", null, null),
+      plugins: { ...baseOpts().plugins, tooltip: { callbacks: { label: c => `${c.raw.id}: ${f(c.raw.x, 1)}%, PTC ${f(c.raw.y, 2)}` } } } } });
+
+  // participants
+  $("partTable").innerHTML = `<tr><th>Participant</th><th>Arm</th><th>Rounds</th><th>Mean order</th><th>Mean PTC</th><th>% cost+salv.</th><th>Rounds cost opened</th><th>Quiz errors</th><th>Total pts</th><th>Bonus $</th></tr>` +
+    P.slice().sort((a, b) => (b.rounds_done - a.rounds_done)).map(p => `<tr><td>${esc(p.prolific_pid || p.lab_id)}</td><td>${p.arm}</td><td>${p.rounds_done}/${s.n_rounds}</td>
+      <td>${f(p.mean_order, 1)}</td><td>${f(p.mean_ptc, 2)}</td><td>${f(p.share_cost_salvage * 100, 1)}</td><td>${f(p.frac_rounds_cost_opened * 100, 0)}%</td>
+      <td>${p.quiz_errors ?? "–"}</td><td>${f(p.total_profit)}</td><td>${f(p.bonus, 2)}</td></tr>`).join("");
+}
+function baseOpts() { return { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "nearest", intersect: false },
+  plugins: { legend: { position: "bottom", labels: { boxWidth: 14, color: "#666", font: { size: 11 } } } } }; }
+function axes(xt, yt, ymin, ymax) { const g = { color: "#eee" }, t = { color: "#666" };
+  return { x: { title: { display: true, text: xt, color: "#666" }, grid: g, ticks: t }, y: { title: { display: true, text: yt, color: "#666" }, grid: g, ticks: t, ...(ymin !== null ? { min: ymin, max: ymax } : {}) } }; }
+function draw(id, conf) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(id), conf); }
+
+// ---------- CSV ----------
+function csv(rows, name) {
+  if (!rows.length) { alert("No rows yet."); return; }
+  const cols = Object.keys(rows[0]), cell = v => { if (v === null || v === undefined) return ""; if (typeof v === "object") v = JSON.stringify(v);
+    v = String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const blob = new Blob([[cols.join(","), ...rows.map(r => cols.map(c => cell(r[c])).join(","))].join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
+$("csvDec").onclick = () => csv(lastD, `${cur.code}_decisions.csv`);
+$("csvPart").onclick = () => csv(lastP, `${cur.code}_participants.csv`);
+$("csvEv").onclick = async () => csv(await api.events(cur.code), `${cur.code}_box_events.csv`);
+$("csvBonus").onclick = () => {
+  const rows = lastP.filter(p => p.finished_at && p.prolific_pid && +p.bonus > 0);
+  if (!rows.length) { alert("No finished Prolific participants with a bonus yet."); return; }
+  const blob = new Blob([rows.map(p => `${p.prolific_pid},${Number(p.bonus).toFixed(2)}`).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${cur.code}_prolific_bonus.csv`; a.click();
+};
+
+// ---------- auth ----------
+async function start() {
+  if (DEMO) $("demoBanner").classList.remove("hidden");
+  const user = await api.init().catch(() => null);
+  if (!user) { $("loginView").classList.remove("hidden"); return; }
+  $("who").textContent = user.email; $("logoutBtn").classList.remove("hidden");
+  $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
+  preview(); await loadList(); if (studies.length) select(studies[0].id);
+}
+$("loginBtn").onclick = async () => { try { await api.login($("email").value, $("pw").value); start(); } catch (err) { $("loginErr").textContent = err.message; } };
+$("logoutBtn").onclick = async () => { await api.logout(); location.reload(); };
+start();
+</script>
+</body>
+</html>
