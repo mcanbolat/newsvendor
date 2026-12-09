@@ -52,9 +52,10 @@
   table.hist th,table.hist td{padding:0 4px;text-align:right;line-height:1.35} table.hist th{color:var(--muted);font-weight:600}
   .roundhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
   .roundhead .r{font-family:Fraunces,Georgia,serif;font-size:24px;font-weight:800}
-  .orderbar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
-  .orderbar .inp{flex:1;min-width:200px}
-  .orderbar input{font-size:26px;font-weight:600;background:var(--hl);border:2px solid #9aa6a3}
+  .orderbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .orderbar label{margin:0;font-size:15px}
+  .orderbar input{width:110px;font-size:20px;font-weight:600;padding:7px 10px;text-align:right;background:var(--hl);border:2px solid #9aa6a3}
+  .orderbar button{padding:9px 16px}
   .fb{font-size:17px} .fb table{border-collapse:collapse;margin:6px 0 14px} .fb td{padding:4px 16px 4px 0;border-bottom:1px solid var(--rule)}
   .fb td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
   .big{font-family:Fraunces,Georgia,serif;font-size:30px;font-weight:800}
@@ -97,12 +98,12 @@
   <!-- decision -->
   <section id="scrPlay" class="card hidden">
     <div class="roundhead"><span class="r">Round <span id="rNow"></span> <span class="muted">of <span id="rTot"></span></span></span>
-      <span class="muted">Total profit so far: <b id="cum"></b> points</span></div>
+      <span class="muted">Total profit so far: <b id="cum"></b></span></div>
     <p class="muted" style="margin-bottom:6px">Move your mouse over a box to see what is inside.</p>
     <div class="grid" id="grid"></div>
     <div class="orderbar">
-      <div class="inp"><label for="inOrder">How many units do you order for this round?</label>
-        <input id="inOrder" type="number" inputmode="numeric" step="1"></div>
+      <label for="inOrder">Units to order this round:</label>
+      <input id="inOrder" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
       <button id="btnOrder">Place order</button>
     </div>
     <div class="err" id="playErr"></div>
@@ -118,8 +119,8 @@
       <tr><td>Units left over</td><td id="fbL"></td></tr>
       <tr><td>Customers you could not serve</td><td id="fbX"></td></tr>
     </table>
-    <p>Profit this round: <span class="big" id="fbP"></span> points</p>
-    <p class="muted">Total profit so far: <b id="fbT"></b> points</p>
+    <p>Profit this round: <span class="big" id="fbP"></span></p>
+    <p class="muted">Total profit so far: <b id="fbT"></b></p>
     <div class="row"><span></span><button id="btnFbNext">Next round</button></div>
   </section>
 
@@ -140,7 +141,7 @@
   <!-- end -->
   <section id="scrDone" class="card hidden">
     <h2>Thank you!</h2>
-    <p>Your total profit over all rounds was <b id="doneProfit"></b> points.</p>
+    <p>Your total profit over all rounds was <b id="doneProfit"></b> (game dollars).</p>
     <p id="doneBonusP">Your bonus is <b id="doneBonus"></b>. It will be paid within a few days.</p>
     <p id="doneRedirect">Click below to return to Prolific and confirm that you finished.</p>
     <div class="row"><span></span><button id="btnComplete">Finish</button></div>
@@ -148,6 +149,7 @@
 </div>
 
 <script src="../config.js" onerror="void 0"></script>
+<script src="mnvdist.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -157,7 +159,11 @@
   const STORE = "mnv_study_v1";
   const fmt = n => Math.round(Number(n)).toLocaleString("en-US");
   const money = n => "$" + Number(n).toFixed(2);
-  const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
+  const fmt1 = n => Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 });
+  const spread = g => g.dist === "normal" ? `bell-shaped, standard deviation ${fmt1(g.demand_sd)}`
+                    : g.dist === "triangular" ? `most likely ${fmt1(g.demand_mode)}, less likely toward both ends`
+                    : "all whole numbers equally likely";
+  const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + "$" + fmt(Math.abs(n));
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
   // ---------------- API: Supabase RPC, or a local demo engine ----------------
@@ -185,14 +191,18 @@
 
   // Mirrors news_schema.sql with the default study settings
   const demo = (() => {
+    // ?dist=normal&mean=100&sd=30 or ?dist=triangular&mode=50 to preview other distributions
     const S = { price: 20, salvage: 4, cost_high_cr: 8, cost_low_cr: 16, demand_min: 0, demand_max: 200, n_rounds: +q.get("rounds") || 30,
-                bonus_per_1000_high: 0.075, bonus_per_1000_low: 0.65, bonus_cap: 3, require_hover: true };
-    S.demand = Array.from({ length: S.n_rounds }, () => S.demand_min + Math.floor(Math.random() * (S.demand_max - S.demand_min + 1)));
+                bonus_per_1000_high: 0.075, bonus_per_1000_low: 0.65, bonus_cap: 3, require_hover: true,
+                dist: ["normal", "triangular"].includes(q.get("dist")) ? q.get("dist") : "uniform",
+                demand_mean: +(q.get("mean") || 100), demand_sd: +(q.get("sd") || 30), demand_mode: +(q.get("mode") || 50) };
+    S.demand = MNV.draw(S, S.n_rounds);
     let P = null;
     const state = () => ({
       participant_id: "demo", token: "demo", study_code: "DEMO", arm: P.arm, n_rounds: S.n_rounds, price: S.price,
       unit_cost: P.unit_cost, salvage: S.salvage, demand_min: S.demand_min, demand_max: S.demand_max,
-      mean_demand: (S.demand_min + S.demand_max) / 2, box_order: P.box_order,
+      mean_demand: MNV.mean(S), dist: S.dist, demand_sd: S.dist === "normal" ? S.demand_sd : null,
+      demand_mode: S.dist === "triangular" ? S.demand_mode : null, box_order: P.box_order,
       bonus_per_1000: P.arm === "high" ? S.bonus_per_1000_high : S.bonus_per_1000_low, bonus_cap: S.bonus_cap,
       require_hover: q.get("touch") === "1" ? false : S.require_hover, is_open: true, intro_done: P.intro_done,
       survey_done: !!P.survey, finished: !!P.finished, total_profit: P.total_profit ?? null, bonus: P.bonus ?? null,
@@ -235,11 +245,11 @@
 
   // ---------------- the six information boxes ----------------
   const BOX = {
-    price:   { label: "Selling price",  value: g => `${fmt(g.price)} points<small>for each unit sold</small>` },
-    cost:    { label: "Unit cost",      value: g => `${fmt(g.unit_cost)} points<small>for each unit ordered</small>` },
-    salvage: { label: "Salvage value",  value: g => `${fmt(g.salvage)} points<small>for each unsold unit</small>` },
-    mean:    { label: "Average demand", value: g => `${fmt(g.mean_demand)} units<small>per round</small>` },
-    range:   { label: "Demand range",   value: g => `${fmt(g.demand_min)} to ${fmt(g.demand_max)}<small>units, all equally likely</small>` },
+    price:   { label: "Selling price",  value: g => `$${fmt(g.price)}<small>for each unit sold</small>` },
+    cost:    { label: "Unit cost",      value: g => `$${fmt(g.unit_cost)}<small>for each unit ordered</small>` },
+    salvage: { label: "Salvage value",  value: g => `$${fmt(g.salvage)}<small>for each unsold unit</small>` },
+    mean:    { label: "Average demand", value: g => `${fmt1(g.mean_demand)} units<small>per round</small>` },
+    range:   { label: "Demand range",   value: g => `${fmt(g.demand_min)} to ${fmt(g.demand_max)} units<small>${spread(g)}</small>` },
     history: { label: "Past rounds",    value: g => {
       const h = g.history.slice(-4);
       if (!h.length) return `<span style="font-size:14px;font-weight:500">No rounds yet</span>`;
@@ -307,9 +317,9 @@
           <li>Customers you cannot serve are lost. Nothing carries over to the next round.</li>
         </ul>
         <div class="formula">Profit = selling price × units sold + salvage value × units left over − unit cost × units ordered</div>
-        <p>Demand is random and changes from round to round. Each round, every whole number in the <b>demand range</b> is equally likely,
-        and what happened in earlier rounds does not affect later ones.</p>
-        <p>The price, cost, salvage value and demand range are the <b>same in every round</b>.</p>` },
+        <p>Demand is random and changes from round to round. The <b>average demand</b> and <b>demand range</b> tell you which
+        values are possible and how likely they are. What happened in earlier rounds does not affect later ones.</p>
+        <p>The price, cost, salvage value and how demand is spread are the <b>same in every round</b>.</p>` },
       { html: `<h2>How you see the numbers</h2>
         <p>The numbers are hidden in boxes. To see what is in a box, <b>move your mouse over it</b>.
         The box closes when the mouse leaves it. You can open any box as often as you like, in any order.</p>
@@ -317,9 +327,9 @@
         <div class="grid" id="practice"></div>
         <p class="muted" id="practiceLeft"></p>`, check: () => practiceSeen.size >= 3 ? "" : "Please open all three boxes first.", after: setupPractice },
       { html: `<h2>Profit and ${bonusOn ? "bonus" : "results"}</h2>
-        <p>Profit is counted in points. A round can end with a loss (negative points), for example if you order many units that you do not sell.</p>
+        <p>Profit is counted in game dollars ($). A round can end with a loss (negative profit), for example if you order many units that you do not sell.</p>
         <p>After each round you will see the demand and your profit. The screen with the boxes also has a box called <b>Past rounds</b> with your recent results.</p>
-        ${bonusOn ? `<p>Your <b>bonus</b> is <b>${money(rate)} for every 1,000 points</b> of total profit over all ${g.n_rounds} rounds
+        ${bonusOn ? `<p>Your <b>bonus</b> is <b>${money(rate)} in real money for every $1,000 of game profit</b>, based on your total profit over all ${g.n_rounds} rounds
           (at most ${money(g.bonus_cap)}). If your total profit is below zero, the bonus is $0.</p>` : ""}
         <p>On the next page there are a few questions to check the instructions are clear.</p>` },
       { html: `<h2>Check your understanding</h2>` + QUIZ.map((x, i) => `<div class="q" id="q${i}"><div class="qt">${i + 1}. ${x.q}</div>` +
@@ -330,7 +340,7 @@
   const QUIZ = [
     { q: "How do you see the selling price, cost and other numbers?", a: ["They are always shown on the screen", "By moving the mouse over a box", "They are shown only after I order"], ok: 1 },
     { q: "You order more units than the demand. What happens to the extra units?", a: ["They are sold off at the salvage value", "They carry over to the next round", "They are sold at the selling price"], ok: 0 },
-    { q: "Do the price, cost, salvage value and demand range change between rounds?", a: ["Yes, they change every round", "No, they are the same in every round"], ok: 1 },
+    { q: "Do the price, cost, salvage value and the way demand is spread change between rounds?", a: ["Yes, they change every round", "No, they are the same in every round"], ok: 1 },
     { q: "Does the demand change between rounds?", a: ["No, it is always the same", "Yes, it is random each round, within the demand range"], ok: 1 }
   ];
   let quizErrors = 0, page = 0, introStart = 0, practiceSeen = new Set();
@@ -377,7 +387,7 @@
   function startRound() {
     const r = G.history.length + 1;
     $("rNow").textContent = r; $("rTot").textContent = G.n_rounds; $("cum").textContent = signed(cum());
-    $("inOrder").value = ""; $("inOrder").min = G.demand_min; $("inOrder").max = G.demand_max; $("playErr").textContent = "";
+    $("inOrder").value = ""; lastOk = ""; $("playErr").textContent = "";
     show("scrPlay");
     blurMs = 0; blurN = 0; blurAt = document.hasFocus() && !document.hidden ? null : performance.now();
     ML = Mouselab($("grid"), G.box_order.map(k => ({ key: k, label: BOX[k].label, html: () => BOX[k].value(G) })), {});
@@ -390,8 +400,8 @@
   async function placeOrder() {
     if (busy) return;
     const raw = $("inOrder").value.trim(), v = Number(raw);
-    if (raw === "" || !Number.isInteger(v) || v < G.demand_min || v > G.demand_max) {
-      $("playErr").textContent = `Please enter a whole number from ${G.demand_min} to ${G.demand_max}.`; return;
+    if (!/^\d+$/.test(raw) || v < G.demand_min || v > G.demand_max) {
+      $("playErr").textContent = "Please enter a whole number within the demand range."; return;
     }
     ML.close(); gotFocus();
     const round = G.history.length + 1;
@@ -404,6 +414,14 @@
     finally { busy = false; $("btnOrder").disabled = false; }
   }
   $("btnOrder").onclick = placeOrder;
+  // Only whole numbers up to the top of the demand range can be typed. The message names no
+  // numbers, so the range is still learned only from its box.
+  let lastOk = "";
+  $("inOrder").addEventListener("input", () => {
+    const el = $("inOrder"), digits = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    if (digits !== "" && Number(digits) > G.demand_max) { el.value = lastOk; $("playErr").textContent = "Orders must be within the demand range."; return; }
+    el.value = lastOk = digits; $("playErr").textContent = "";
+  });
   $("inOrder").addEventListener("keydown", e => { if (e.key === "Enter") placeOrder(); });
 
   function showFeedback(h) {

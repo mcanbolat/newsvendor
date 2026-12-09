@@ -81,7 +81,7 @@
           <div><label>Rounds</label><input name="n_rounds" type="number" min="1" max="100" value="30"></div>
         </div>
         <label>Title (researcher only)</label><input name="title" value="Attention in the newsvendor problem">
-        <fieldset><legend>Parameters (points)</legend>
+        <fieldset><legend>Parameters (game $)</legend>
           <div class="row2">
             <div><label>Selling price p</label><input name="price" type="number" min="1" value="20"></div>
             <div><label>Salvage value s</label><input name="salvage" type="number" min="0" value="4"></div>
@@ -90,13 +90,21 @@
             <div><label>Demand min</label><input name="demand_min" type="number" min="0" value="0"></div>
             <div><label>Demand max</label><input name="demand_max" type="number" min="1" value="200"></div>
           </div>
+          <label>Demand distribution</label>
+          <select name="dist"><option value="uniform">Uniform (all whole numbers equally likely)</option>
+            <option value="normal">Normal, truncated to min–max</option><option value="triangular">Triangular</option></select>
+          <div class="row2" id="normalWrap">
+            <div><label>Mean</label><input name="demand_mean" type="number" step="any" value="100"></div>
+            <div><label>Standard deviation</label><input name="demand_sd" type="number" min="0" step="any" value="30"></div>
+          </div>
+          <div id="triWrap"><label>Most likely value (mode)</label><input name="demand_mode" type="number" step="any" value="50"></div>
           <label>Arms</label>
           <select name="arm_mode"><option value="random">Both, balanced random</option><option value="low">CR-low arm only</option><option value="high">CR-high arm only</option></select>
         </fieldset>
         <fieldset><legend>Payment</legend>
           <div class="row2">
-            <div><label>$ per 1,000 pts, CR-high</label><input name="bonus_per_1000_high" type="number" min="0" step="0.001" value="0.075"></div>
-            <div><label>$ per 1,000 pts, CR-low</label><input name="bonus_per_1000_low" type="number" min="0" step="0.001" value="0.65"></div>
+            <div><label>Bonus $ per $1,000, CR-high</label><input name="bonus_per_1000_high" type="number" min="0" step="0.001" value="0.075"></div>
+            <div><label>Bonus $ per $1,000, CR-low</label><input name="bonus_per_1000_low" type="number" min="0" step="0.001" value="0.65"></div>
           </div>
           <label>Bonus cap ($)</label><input name="bonus_cap" type="number" min="0" step="0.01" value="3.00">
           <label>Completion URL</label><input name="completion_url" value="https://app.prolific.com/submissions/complete?cc=XXXXXXX">
@@ -163,6 +171,7 @@
 </main>
 
 <script src="../config.js" onerror="void 0"></script>
+<script src="mnvdist.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const cfg = window.NV_CONFIG || {};
@@ -177,11 +186,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&l
 // ---------- model (mirrors news_schema.sql) ----------
 const cost = (s, arm) => arm === "high" ? +s.cost_high_cr : +s.cost_low_cr;
 const cr = (s, arm) => (s.price - cost(s, arm)) / (s.price - s.salvage);
-const qstar = (s, arm) => Math.max(+s.demand_min, Math.ceil(cr(s, arm) * (s.demand_max - s.demand_min + 1) - 1 + +s.demand_min));
-const mu = s => (+s.demand_min + +s.demand_max) / 2;
-// expected profit of order Q, demand uniform on [a, b] (continuous approximation)
-const expProfit = (s, arm, Q) => { const a = +s.demand_min, b = +s.demand_max, x = Math.min(Math.max(Q, a), b);
-  const eMin = x - (x - a) ** 2 / (2 * (b - a)); return (s.price - s.salvage) * eMin - (cost(s, arm) - s.salvage) * Q; };
+// stored on the study by the database; computed here for the new-study preview
+const qstar = (s, arm) => (arm === "high" ? s.qstar_high : s.qstar_low) ?? MNV.qstar(s, cost(s, arm));
+const mu = s => s.mean_demand != null ? +s.mean_demand : MNV.mean(s);
+const expProfit = (s, arm, Q) => MNV.expProfit(s, cost(s, arm), Q);
+const distText = s => s.dist === "normal" ? `normal(${s.demand_mean}, sd ${s.demand_sd}) on ${s.demand_min}…${s.demand_max}`
+  : s.dist === "triangular" ? `triangular(${s.demand_min}, ${s.demand_mode}, ${s.demand_max})` : `uniform{${s.demand_min}…${s.demand_max}}`;
 
 // ---------- data layer ----------
 let sb = null;
@@ -210,7 +220,7 @@ function supabaseApi() {
 }
 function demoApi() {
   // Simulated participants: attention to cost+salvage lowers pull-to-centre (the hypothesis), plus noise.
-  const S = { id: "demo", code: "DEMO", title: "Simulated study", price: 20, salvage: 4, cost_high_cr: 8, cost_low_cr: 16, demand_min: 0, demand_max: 200,
+  const S = { id: "demo", code: "DEMO", title: "Simulated study", price: 20, salvage: 4, cost_high_cr: 8, cost_low_cr: 16, demand_min: 0, demand_max: 200, dist: "uniform",
               n_rounds: 30, arm_mode: "random", bonus_per_1000_high: .075, bonus_per_1000_low: .65, bonus_cap: 3, completion_url: "", require_hover: true, is_open: true, created_at: new Date().toISOString() };
   const rn = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
   const demand = Array.from({ length: 30 }, () => Math.floor(Math.random() * 201));
@@ -252,15 +262,19 @@ function studyRowFromForm() {
   const F = new FormData($("newForm")), n = k => Number(F.get(k));
   return { code: String(F.get("code") || "").trim().toUpperCase(), title: F.get("title"), n_rounds: n("n_rounds"), price: n("price"), salvage: n("salvage"),
     cost_high_cr: n("cost_high_cr"), cost_low_cr: n("cost_low_cr"), demand_min: n("demand_min"), demand_max: n("demand_max"), arm_mode: F.get("arm_mode"),
+    dist: F.get("dist"), demand_mean: F.get("dist") === "normal" ? n("demand_mean") : null, demand_sd: F.get("dist") === "normal" ? n("demand_sd") : null,
+    demand_mode: F.get("dist") === "triangular" ? n("demand_mode") : null,
     bonus_per_1000_high: n("bonus_per_1000_high"), bonus_per_1000_low: n("bonus_per_1000_low"), bonus_cap: n("bonus_cap"),
     completion_url: String(F.get("completion_url")).trim(), require_hover: F.get("require_hover") === "on" };
 }
 function preview() {
   const s = studyRowFromForm();
-  if (!(s.salvage < s.cost_high_cr && s.cost_high_cr < s.price && s.salvage < s.cost_low_cr && s.cost_low_cr < s.price && s.demand_max > s.demand_min)) {
-    $("preview").innerHTML = "Need salvage &lt; cost &lt; price for both arms, and demand max &gt; min."; return; }
+  $("normalWrap").classList.toggle("hidden", s.dist !== "normal"); $("triWrap").classList.toggle("hidden", s.dist !== "triangular");
+  if (!(s.salvage < s.cost_high_cr && s.cost_high_cr < s.price && s.salvage < s.cost_low_cr && s.cost_low_cr < s.price)) {
+    $("preview").innerHTML = "Need salvage &lt; cost &lt; price for both arms."; return; }
+  const bad = MNV.valid(s); if (bad) { $("preview").textContent = bad; return; }
   $("preview").innerHTML = ["high", "low"].map(a => { const Q = qstar(s, a), ep = expProfit(s, a, Q) * s.n_rounds, rate = a === "high" ? s.bonus_per_1000_high : s.bonus_per_1000_low;
-    return `<b>CR-${a}</b>: CR ${f(cr(s, a), 3)}, Q* ${Q}, mean demand ${f(mu(s), 1)}. Expected total at Q*: ${f(ep)} pts → bonus $${f(Math.min(s.bonus_cap, Math.max(0, ep * rate / 1000)), 2)}; at mean demand: $${f(Math.min(s.bonus_cap, Math.max(0, expProfit(s, a, mu(s)) * s.n_rounds * rate / 1000)), 2)}`; }).join("<br>");
+    return `<b>CR-${a}</b>: CR ${f(cr(s, a), 3)}, Q* ${Q}, mean demand ${f(mu(s), 1)}. Expected total at Q*: $${f(ep)} → bonus $${f(Math.min(s.bonus_cap, Math.max(0, ep * rate / 1000)), 2)}; at mean demand: $${f(Math.min(s.bonus_cap, Math.max(0, expProfit(s, a, mu(s)) * s.n_rounds * rate / 1000)), 2)}`; }).join("<br>");
 }
 $("newForm").addEventListener("input", preview);
 $("newForm").onsubmit = async e => {
@@ -281,9 +295,9 @@ function select(id) {
   $("empty").classList.add("hidden"); $("detail").classList.remove("hidden");
   $("dTitle").textContent = cur.code + " · " + cur.title;
   $("toggleOpen").textContent = cur.is_open ? "Close study" : "Reopen study";
-  $("dSettings").innerHTML = `p = ${cur.price}, s = ${cur.salvage}, demand U{${cur.demand_min}…${cur.demand_max}}, ${cur.n_rounds} rounds ·
+  $("dSettings").innerHTML = `p = ${cur.price}, s = ${cur.salvage}, demand ${distText(cur)}, mean ${f(mu(cur), 1)}, ${cur.n_rounds} rounds ·
     CR-high: c = ${cur.cost_high_cr}, CR ${f(cr(cur, "high"), 3)}, Q* ${qstar(cur, "high")} · CR-low: c = ${cur.cost_low_cr}, CR ${f(cr(cur, "low"), 3)}, Q* ${qstar(cur, "low")} ·
-    arms: ${cur.arm_mode} · bonus $${cur.bonus_per_1000_high}/$${cur.bonus_per_1000_low} per 1,000 pts, cap $${cur.bonus_cap}`;
+    arms: ${cur.arm_mode} · bonus $${cur.bonus_per_1000_high}/$${cur.bonus_per_1000_low} per $1,000 of game profit, cap $${cur.bonus_cap}`;
   const base = location.href.replace(/admin\.html.*$/, "").replace(/\?.*$/, "");
   $("linkProlific").textContent = `${base}?s=${cur.code}&PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}`;
   $("linkLab").textContent = `${base}?s=${cur.code}`;
@@ -341,7 +355,7 @@ function render() {
       plugins: { ...baseOpts().plugins, tooltip: { callbacks: { label: c => `${c.raw.id}: ${f(c.raw.x, 1)}%, PTC ${f(c.raw.y, 2)}` } } } } });
 
   // participants
-  $("partTable").innerHTML = `<tr><th>Participant</th><th>Arm</th><th>Rounds</th><th>Mean order</th><th>Mean PTC</th><th>% cost+salv.</th><th>Rounds cost opened</th><th>Quiz errors</th><th>Total pts</th><th>Bonus $</th></tr>` +
+  $("partTable").innerHTML = `<tr><th>Participant</th><th>Arm</th><th>Rounds</th><th>Mean order</th><th>Mean PTC</th><th>% cost+salv.</th><th>Rounds cost opened</th><th>Quiz errors</th><th>Game profit $</th><th>Bonus $</th></tr>` +
     P.slice().sort((a, b) => (b.rounds_done - a.rounds_done)).map(p => `<tr><td>${esc(p.prolific_pid || p.lab_id)}</td><td>${p.arm}</td><td>${p.rounds_done}/${s.n_rounds}</td>
       <td>${f(p.mean_order, 1)}</td><td>${f(p.mean_ptc, 2)}</td><td>${f(p.share_cost_salvage * 100, 1)}</td><td>${f(p.frac_rounds_cost_opened * 100, 0)}%</td>
       <td>${p.quiz_errors ?? "–"}</td><td>${f(p.total_profit)}</td><td>${f(p.bonus, 2)}</td></tr>`).join("");
