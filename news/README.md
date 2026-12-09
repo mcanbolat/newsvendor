@@ -48,7 +48,7 @@ and `news/admin.html?demo=1` (simulated data). Nothing is saved in demo mode.
 | Unit cost c | 8 | 16 |
 | Demand | uniform on 0…200 (mean 100) | same |
 | Q\* | 150 | 50 |
-| Expected profit per round at Q\* | 900 | 100 |
+| Expected profit per round at Q\* | $900 | $100 |
 
 A **positive salvage value** is deliberate: with s = 0 the salvage box carries no information, and attention to it
 could not matter. The demand sequence is drawn once per study, so both arms face the same demand.
@@ -56,7 +56,7 @@ could not matter. The demand sequence is drawn once per study, so both arms face
 ### Payment
 
 Fixed participation fee (set in Prolific) plus a profit bonus, as in Schweitzer & Cachon (2000) and Bolton &
-Katok (2008). Points convert at a **different rate per arm** (defaults $0.075 and $0.65 per 1,000 points) so
+Katok (2008). Prices, costs and profit are shown to participants in game dollars ($). Game profit converts to the real bonus at a **different rate per arm** (defaults $0.075 and $0.65 per $1,000 of game profit) so
 that playing Q\* earns about $2 in either arm. The bonus is floored at $0 and capped ($3 by default). Set both rates
 to 0 for a flat fee only: the bonus text then disappears. The dashboard shows the expected bonus at Q\* and at mean
 demand while you set parameters. Note that the newsvendor payoff is flat near Q\*, so the bonus difference between

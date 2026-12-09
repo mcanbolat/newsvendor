@@ -97,7 +97,7 @@
   <!-- decision -->
   <section id="scrPlay" class="card hidden">
     <div class="roundhead"><span class="r">Round <span id="rNow"></span> <span class="muted">of <span id="rTot"></span></span></span>
-      <span class="muted">Total profit so far: <b id="cum"></b> points</span></div>
+      <span class="muted">Total profit so far: <b id="cum"></b></span></div>
     <p class="muted" style="margin-bottom:6px">Move your mouse over a box to see what is inside.</p>
     <div class="grid" id="grid"></div>
     <div class="orderbar">
@@ -118,8 +118,8 @@
       <tr><td>Units left over</td><td id="fbL"></td></tr>
       <tr><td>Customers you could not serve</td><td id="fbX"></td></tr>
     </table>
-    <p>Profit this round: <span class="big" id="fbP"></span> points</p>
-    <p class="muted">Total profit so far: <b id="fbT"></b> points</p>
+    <p>Profit this round: <span class="big" id="fbP"></span></p>
+    <p class="muted">Total profit so far: <b id="fbT"></b></p>
     <div class="row"><span></span><button id="btnFbNext">Next round</button></div>
   </section>
 
@@ -140,7 +140,7 @@
   <!-- end -->
   <section id="scrDone" class="card hidden">
     <h2>Thank you!</h2>
-    <p>Your total profit over all rounds was <b id="doneProfit"></b> points.</p>
+    <p>Your total profit over all rounds was <b id="doneProfit"></b> (game dollars).</p>
     <p id="doneBonusP">Your bonus is <b id="doneBonus"></b>. It will be paid within a few days.</p>
     <p id="doneRedirect">Click below to return to Prolific and confirm that you finished.</p>
     <div class="row"><span></span><button id="btnComplete">Finish</button></div>
@@ -157,7 +157,7 @@
   const STORE = "mnv_study_v1";
   const fmt = n => Math.round(Number(n)).toLocaleString("en-US");
   const money = n => "$" + Number(n).toFixed(2);
-  const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
+  const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + "$" + fmt(Math.abs(n));
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
   // ---------------- API: Supabase RPC, or a local demo engine ----------------
@@ -235,9 +235,9 @@
 
   // ---------------- the six information boxes ----------------
   const BOX = {
-    price:   { label: "Selling price",  value: g => `${fmt(g.price)} points<small>for each unit sold</small>` },
-    cost:    { label: "Unit cost",      value: g => `${fmt(g.unit_cost)} points<small>for each unit ordered</small>` },
-    salvage: { label: "Salvage value",  value: g => `${fmt(g.salvage)} points<small>for each unsold unit</small>` },
+    price:   { label: "Selling price",  value: g => `$${fmt(g.price)}<small>for each unit sold</small>` },
+    cost:    { label: "Unit cost",      value: g => `$${fmt(g.unit_cost)}<small>for each unit ordered</small>` },
+    salvage: { label: "Salvage value",  value: g => `$${fmt(g.salvage)}<small>for each unsold unit</small>` },
     mean:    { label: "Average demand", value: g => `${fmt(g.mean_demand)} units<small>per round</small>` },
     range:   { label: "Demand range",   value: g => `${fmt(g.demand_min)} to ${fmt(g.demand_max)}<small>units, all equally likely</small>` },
     history: { label: "Past rounds",    value: g => {
@@ -317,9 +317,9 @@
         <div class="grid" id="practice"></div>
         <p class="muted" id="practiceLeft"></p>`, check: () => practiceSeen.size >= 3 ? "" : "Please open all three boxes first.", after: setupPractice },
       { html: `<h2>Profit and ${bonusOn ? "bonus" : "results"}</h2>
-        <p>Profit is counted in points. A round can end with a loss (negative points), for example if you order many units that you do not sell.</p>
+        <p>Profit is counted in game dollars ($). A round can end with a loss (negative profit), for example if you order many units that you do not sell.</p>
         <p>After each round you will see the demand and your profit. The screen with the boxes also has a box called <b>Past rounds</b> with your recent results.</p>
-        ${bonusOn ? `<p>Your <b>bonus</b> is <b>${money(rate)} for every 1,000 points</b> of total profit over all ${g.n_rounds} rounds
+        ${bonusOn ? `<p>Your <b>bonus</b> is <b>${money(rate)} in real money for every $1,000 of game profit</b>, based on your total profit over all ${g.n_rounds} rounds
           (at most ${money(g.bonus_cap)}). If your total profit is below zero, the bonus is $0.</p>` : ""}
         <p>On the next page there are a few questions to check the instructions are clear.</p>` },
       { html: `<h2>Check your understanding</h2>` + QUIZ.map((x, i) => `<div class="q" id="q${i}"><div class="qt">${i + 1}. ${x.q}</div>` +
