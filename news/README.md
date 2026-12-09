@@ -23,6 +23,11 @@ and `news/admin.html?demo=1` (simulated data). Nothing is saved in demo mode.
 
 - **Arms (between subjects, balanced random assignment on the server):**
   critical ratio CR = (p − c)/(p − s) of **0.25** or **0.75**. Only the unit cost differs between arms.
+- **Demand distribution (per study):** uniform, normal (mean and standard deviation, truncated to the range) or
+  triangular (most likely value). Demand is always a whole number between the study's min and max. The *Demand range*
+  box shows the range plus a short description of the spread (for example "bell-shaped, standard deviation 30"), and
+  *Average demand* shows the distribution's mean. The database computes Q\* and the mean exactly for the rounded
+  distribution, and draws the demand sequence from it.
 - **30 rounds**, feedback after each round (demand, units sold, left over, unmet demand, profit, running total).
 - **Six hidden boxes** in a 3 × 2 grid: Selling price · Unit cost · Salvage value · Average demand · Demand range ·
   Past rounds (last 4 results). The grid position of each box is shuffled once per participant and stays fixed for
@@ -37,6 +42,8 @@ and `news/admin.html?demo=1` (simulated data). Nothing is saved in demo mode.
 - **Prolific:** the link carries `PROLIFIC_PID`, `STUDY_ID` and `SESSION_ID`. The same PID coming back resumes where
   they left off (no second assignment). At the end, *Finish* sends them to your completion URL.
 - **Lab:** without a Prolific ID the page asks for a participant ID. The same ID resumes.
+- **Order box:** only digits can be typed, and nothing above the top of the range. Out-of-range messages don't
+  name any numbers, so the range is still learned only from its box.
 - **Phones and tablets are blocked** (Mouselab needs hover). Set the device requirement to *Desktop* in Prolific too.
 
 ### Parameter values: these are assumptions, change them per study in the dashboard
@@ -46,7 +53,7 @@ and `news/admin.html?demo=1` (simulated data). Nothing is saved in demo mode.
 | Selling price p | 20 | 20 |
 | Salvage value s | 4 | 4 |
 | Unit cost c | 8 | 16 |
-| Demand | uniform on 0…200 (mean 100) | same |
+| Demand | uniform on 0…200 (mean 100); normal or triangular can be chosen per study | same |
 | Q\* | 150 | 50 |
 | Expected profit per round at Q\* | $900 | $100 |
 
@@ -67,7 +74,7 @@ Q\* and mean demand is small in the CR 0.75 arm. Pay bonuses with **Prolific bon
 
 ## Setup (once)
 
-1. **Database:** Supabase → SQL Editor → New query → paste all of `news_schema.sql` → Run. It only adds `mnv_*`
+1. **Database:** Supabase → SQL Editor → New query → paste all of `news_schema.sql` → Run (also after updates; it upgrades in place). It only adds `mnv_*`
    objects and doesn't touch the newsvendor or FSA tables. It is safe to run again.
 2. **Login:** use your existing researcher login from the newsvendor game.
 3. **Website:** already on GitHub Pages with this repository. `news/` uses `../config.js`.

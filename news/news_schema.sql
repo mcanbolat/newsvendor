@@ -15,6 +15,8 @@
 --     price, cost, salvage, mean, range, history. The participant sees a
 --     value only while the mouse is over its box. Every opening is logged
 --     with open and close times (ms from the start of the round).
+--   * Demand is uniform, truncated normal or triangular (chosen per study),
+--     always whole units within [demand_min, demand_max].
 --   * Box positions are shuffled once per participant on the server and
 --     stay fixed for all rounds.
 --   * The demand sequence is drawn once per study when it is created, so
@@ -59,6 +61,19 @@ create table if not exists public.mnv_studies (
   check (salvage < cost_low_cr  and cost_low_cr  < price),
   check (demand_max > demand_min)
 );
+
+-- Demand distribution (added after the first release; safe on existing installs).
+--   uniform:    every whole number demand_min..demand_max equally likely
+--   normal:     N(demand_mean, demand_sd²) truncated to [demand_min, demand_max], rounded to whole units
+--   triangular: min demand_min, most likely demand_mode, max demand_max, rounded to whole units
+alter table public.mnv_studies add column if not exists dist text not null default 'uniform';
+alter table public.mnv_studies add column if not exists demand_mean numeric;
+alter table public.mnv_studies add column if not exists demand_sd   numeric;
+alter table public.mnv_studies add column if not exists demand_mode numeric;
+-- filled in by the trigger below from the distribution
+alter table public.mnv_studies add column if not exists mean_demand numeric;
+alter table public.mnv_studies add column if not exists qstar_high  int;
+alter table public.mnv_studies add column if not exists qstar_low   int;
 
 create table if not exists public.mnv_participants (
   id                  uuid primary key default gen_random_uuid(),
@@ -134,21 +149,71 @@ returns numeric language sql immutable set search_path = public as $$
          / (s.price - s.salvage)
 $$;
 
--- Q* for demand uniform on the integers demand_min..demand_max
--- (smallest Q with F(Q) ≥ CR).
-create or replace function public.mnv_qstar(s public.mnv_studies, p_arm text)
-returns int language sql immutable set search_path = public as $$
-  select greatest(s.demand_min,
-         ceil(mnv_cr(s, p_arm) * (s.demand_max - s.demand_min + 1) - 1 + s.demand_min)::int)
+-- Standard normal CDF (Abramowitz & Stegun 7.1.26, error < 1.5e-7)
+create or replace function public.mnv_phi(x numeric)
+returns numeric language sql immutable set search_path = public as $$
+  select case when x >= 0 then 1 - 0.5 * e else 0.5 * e end
+  from (select t * exp(-z * z) * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) e
+          from (select least(abs(x), 10) / sqrt(2) z, 1 / (1 + 0.3275911 * least(abs(x), 10) / sqrt(2)) t) a) b
 $$;
 
--- Draw the demand sequence when a study is created
-create or replace function public._mnv_draw_demand()
-returns trigger language plpgsql set search_path = public as $$
+-- P(D ≤ q) for whole-number demand q under the study's distribution
+create or replace function public.mnv_cdf(s public.mnv_studies, q numeric)
+returns numeric language sql immutable set search_path = public as $$
+  select least(1, greatest(0, case s.dist
+    when 'uniform' then (q - s.demand_min + 1) / (s.demand_max - s.demand_min + 1)
+    when 'normal'  then (mnv_phi((q + 0.5 - s.demand_mean) / s.demand_sd) - mnv_phi((s.demand_min - 0.5 - s.demand_mean) / s.demand_sd))
+                      / nullif(mnv_phi((s.demand_max + 0.5 - s.demand_mean) / s.demand_sd) - mnv_phi((s.demand_min - 0.5 - s.demand_mean) / s.demand_sd), 0)
+    when 'triangular' then (select case when x <= s.demand_min then 0 when x >= s.demand_max then 1
+                                        when x <= s.demand_mode then (x - s.demand_min) ^ 2 / ((s.demand_max - s.demand_min) * (s.demand_mode - s.demand_min))
+                                        else 1 - (s.demand_max - x) ^ 2 / ((s.demand_max - s.demand_min) * (s.demand_max - s.demand_mode)) end
+                              from (select q + 0.5 x) z)
+  end))
+$$;
+
+-- Q*: smallest whole number Q with P(D ≤ Q) ≥ CR (stored on the study)
+create or replace function public._mnv_qstar_calc(s public.mnv_studies, p_arm text)
+returns int language sql immutable set search_path = public as $$
+  select min(q) from generate_series(s.demand_min, s.demand_max) q where mnv_cdf(s, q) >= mnv_cr(s, p_arm) - 1e-9
+$$;
+create or replace function public._mnv_mean_calc(s public.mnv_studies)
+returns numeric language sql immutable set search_path = public as $$
+  select round(sum(k * (mnv_cdf(s, k) - mnv_cdf(s, k - 1))), 2) from generate_series(s.demand_min, s.demand_max) k
+$$;
+create or replace function public.mnv_qstar(s public.mnv_studies, p_arm text)
+returns int language sql immutable set search_path = public as $$
+  select case when p_arm = 'high' then s.qstar_high else s.qstar_low end
+$$;
+
+-- Check the distribution, fill in mean and Q*, and draw the demand sequence
+create or replace function public._mnv_prepare(s inout public.mnv_studies)
+language plpgsql set search_path = public as $$
 begin
+  if s.dist not in ('uniform','normal','triangular') then raise exception 'Unknown distribution %', s.dist; end if;
+  if s.dist = 'normal' and (s.demand_mean is null or s.demand_sd is null or s.demand_sd <= 0) then
+    raise exception 'Normal demand needs a mean and a standard deviation above 0';
+  end if;
+  if s.dist = 'triangular' and (s.demand_mode is null or s.demand_mode < s.demand_min or s.demand_mode > s.demand_max) then
+    raise exception 'Triangular demand needs a most likely value between the minimum and the maximum';
+  end if;
+  if s.dist = 'uniform' then s.demand_mean := null; s.demand_sd := null; s.demand_mode := null; end if;
+  if s.dist = 'normal' then s.demand_mode := null; end if;
+  if s.dist = 'triangular' then s.demand_mean := null; s.demand_sd := null; end if;
+  s.mean_demand := _mnv_mean_calc(s);
+  s.qstar_high  := _mnv_qstar_calc(s, 'high');
+  s.qstar_low   := _mnv_qstar_calc(s, 'low');
+end $$;
+
+create or replace function public._mnv_draw_demand()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new := _mnv_prepare(new);
   if new.demand is null or cardinality(new.demand) = 0 then
-    select array_agg(new.demand_min + floor(random() * (new.demand_max - new.demand_min + 1))::int)
-      into new.demand from generate_series(1, new.n_rounds);
+    -- inverse-CDF draw on the whole numbers in the range
+    select array_agg((select min(k) from generate_series(new.demand_min, new.demand_max) k
+                       where mnv_cdf(new, k) >= x.u) order by x.r)
+      into new.demand
+      from (select r, random() u from generate_series(1, new.n_rounds) r) x;
   end if;
   new.n_rounds := cardinality(new.demand);
   if exists (select 1 from unnest(new.demand) d where d < new.demand_min or d > new.demand_max or d is null) then
@@ -162,18 +227,21 @@ create trigger mnv_studies_draw_trg
   before insert on public.mnv_studies
   for each row execute function public._mnv_draw_demand();
 
--- Parameters are locked once anyone has joined
+-- Parameters are locked once anyone has joined; before that, mean and Q* follow edits
 create or replace function public._mnv_lock_params()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if exists (select 1 from mnv_participants where study_id = old.id) and
      (new.price, new.salvage, new.cost_high_cr, new.cost_low_cr, new.demand_min, new.demand_max,
-      new.demand, new.arm_mode, new.bonus_per_1000_high, new.bonus_per_1000_low, new.bonus_cap)
+      new.demand, new.arm_mode, new.bonus_per_1000_high, new.bonus_per_1000_low, new.bonus_cap,
+      new.dist, new.demand_mean, new.demand_sd, new.demand_mode)
      is distinct from
      (old.price, old.salvage, old.cost_high_cr, old.cost_low_cr, old.demand_min, old.demand_max,
-      old.demand, old.arm_mode, old.bonus_per_1000_high, old.bonus_per_1000_low, old.bonus_cap) then
+      old.demand, old.arm_mode, old.bonus_per_1000_high, old.bonus_per_1000_low, old.bonus_cap,
+      old.dist, old.demand_mean, old.demand_sd, old.demand_mode) then
     raise exception 'Settings are locked once participants have joined. Create a new study instead.';
   end if;
+  new := _mnv_prepare(new);
   return new;
 end $$;
 
@@ -198,7 +266,10 @@ returns json language sql stable security definer set search_path = public as $$
     'salvage',        s.salvage,
     'demand_min',     s.demand_min,
     'demand_max',     s.demand_max,
-    'mean_demand',    (s.demand_min + s.demand_max) / 2.0,
+    'mean_demand',    s.mean_demand,
+    'dist',           s.dist,
+    'demand_sd',      s.demand_sd,
+    'demand_mode',    s.demand_mode,
     'box_order',      p.box_order,
     'bonus_per_1000', case when p.arm = 'high' then s.bonus_per_1000_high else s.bonus_per_1000_low end,
     'bonus_cap',      s.bonus_cap,
@@ -437,6 +508,7 @@ revoke execute on function public.mnv_survey(uuid, uuid, jsonb)                 
 revoke execute on function public._mnv_state(uuid)                                        from public, anon, authenticated;
 revoke execute on function public._mnv_lock_params()  from public, anon, authenticated;
 revoke execute on function public._mnv_draw_demand() from public, anon, authenticated;
+revoke execute on function public._mnv_prepare(public.mnv_studies) from public, anon, authenticated;
 grant execute on function public.mnv_join(text, text, text, text, text, text, text)  to anon, authenticated;
 grant execute on function public.mnv_resume(uuid, uuid)                                 to anon, authenticated;
 grant execute on function public.mnv_intro_done(uuid, uuid, int, int)                   to anon, authenticated;
@@ -449,10 +521,10 @@ grant execute on function public.mnv_survey(uuid, uuid, jsonb)                  
 create or replace view public.v_mnv_decisions with (security_invoker = true) as
 select s.code as study_code, p.id as participant_id, p.prolific_pid, p.lab_id, p.arm,
        round(mnv_cr(s, p.arm), 3) as critical_ratio, p.unit_cost, s.price, s.salvage,
-       (s.demand_min + s.demand_max) / 2.0 as mean_demand, mnv_qstar(s, p.arm) as qstar,
+       s.mean_demand, mnv_qstar(s, p.arm) as qstar,
        d.round, d.order_qty, d.demand, d.sales, d.leftover, d.shortage, d.profit,
        -- pull-to-centre: 0 = ordered Q*, 1 = ordered mean demand
-       round((d.order_qty - mnv_qstar(s, p.arm)) / nullif((s.demand_min + s.demand_max) / 2.0 - mnv_qstar(s, p.arm), 0), 4)
+       round((d.order_qty - mnv_qstar(s, p.arm)) / nullif(s.mean_demand - mnv_qstar(s, p.arm), 0), 4)
          as ptc,
        d.order_qty - lag(d.order_qty) over w as order_change,
        lag(d.demand) over w - lag(d.order_qty) over w as last_demand_minus_order,
