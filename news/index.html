@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ordering Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f2f5f4; --card:#ffffff; --ink:#18211f; --muted:#5f6b68; --rule:#d5dedb;
+    --accent:#1f6f78; --accent-ink:#fff; --soft:#e6efed; --bad:#a33a2a; --good:#2f7d3a; --hl:#fffbd6;
+    --cover:#2c3f44;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:780px;margin:0 auto;padding:20px 16px 60px}
+  header.mast{text-align:center;border-bottom:3px double var(--ink);padding-bottom:8px;margin-bottom:18px}
+  .mast h1{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:30px;margin:0;letter-spacing:-.5px}
+  .demo{background:#fff4c2;border:1px solid #e4cf6a;color:#5b4b00;font-size:13px;border-radius:8px;padding:8px 12px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:22px;margin-bottom:14px}
+  h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:23px;margin:0 0 12px}
+  p{margin:0 0 12px}
+  label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+  input[type=text],input[type=number],textarea{width:100%;font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--rule);border-radius:8px;background:#fff}
+  textarea{font-size:15px;min-height:80px}
+  input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+  button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:12px 20px;cursor:pointer;background:var(--accent);color:var(--accent-ink);font-size:16px}
+  button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  button:disabled{opacity:.45;cursor:default}
+  .row{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:18px}
+  .err{color:var(--bad);font-size:14px;margin-top:8px;min-height:1.2em}
+  .muted{color:var(--muted);font-size:14px}
+  .hidden{display:none!important}
+  .dots{display:flex;gap:6px;justify-content:center;margin:6px 0 0}
+  .dots i{width:8px;height:8px;border-radius:50%;background:var(--rule)} .dots i.on{background:var(--accent)}
+  ul.tight{margin:0 0 12px;padding-left:22px} ul.tight li{margin:3px 0}
+  .formula{background:var(--soft);border-radius:8px;padding:10px 14px;font-size:15px;margin:0 0 12px}
+
+  /* ---------- Mouselab grid ---------- */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:6px 0 18px;user-select:none;-webkit-user-select:none}
+  .grid.three{grid-template-rows:auto}
+  .box{border:2px solid var(--cover);border-radius:10px;background:#fff;height:132px;display:flex;flex-direction:column;overflow:hidden;cursor:default}
+  .box .lbl{background:var(--cover);color:#fff;font-weight:600;font-size:14px;text-align:center;padding:6px 8px;letter-spacing:.2px}
+  .box .val{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 10px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
+            background:repeating-linear-gradient(45deg,#c9d3d1 0 8px,#bcc7c5 8px 16px)}
+  .box .val .hint{font-size:12px;font-weight:500;color:#45514e}
+  .box.open .val{background:var(--hl)}
+  .box .val small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+  table.hist{font-size:12px;font-weight:500;border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
+  table.hist th,table.hist td{padding:0 4px;text-align:right;line-height:1.35} table.hist th{color:var(--muted);font-weight:600}
+  .roundhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .roundhead .r{font-family:Fraunces,Georgia,serif;font-size:24px;font-weight:800}
+  .orderbar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+  .orderbar .inp{flex:1;min-width:200px}
+  .orderbar input{font-size:26px;font-weight:600;background:var(--hl);border:2px solid #9aa6a3}
+  .fb{font-size:17px} .fb table{border-collapse:collapse;margin:6px 0 14px} .fb td{padding:4px 16px 4px 0;border-bottom:1px solid var(--rule)}
+  .fb td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  .big{font-family:Fraunces,Georgia,serif;font-size:30px;font-weight:800}
+  .pos{color:var(--good)} .neg{color:var(--bad)}
+
+  /* quiz + survey */
+  .q{margin:0 0 16px} .q .qt{font-weight:600;margin-bottom:6px}
+  .q label{font-weight:400;font-size:15px;margin:4px 0;display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+  .q.wrong .qt{color:var(--bad)}
+  .likert{display:grid;grid-template-columns:1.6fr repeat(7,1fr);gap:4px;align-items:center;font-size:14px;margin-bottom:14px}
+  .likert .h{font-size:12px;color:var(--muted);text-align:center}
+  .likert input{justify-self:center;width:18px;height:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast"><h1>Ordering Study</h1></header>
+  <div id="demoBanner" class="demo hidden">Demo mode: nothing is saved.</div>
+
+  <!-- loading / blocking messages -->
+  <section id="scrMsg" class="card"><p id="msgText">Loading…</p></section>
+
+  <!-- lab login (shown when there is no Prolific ID in the link) -->
+  <section id="scrJoin" class="card hidden">
+    <h2>Welcome</h2>
+    <div id="codeWrap"><label for="inCode">Study code</label><input id="inCode" type="text" autocomplete="off"></div>
+    <label for="inLab">Participant ID</label>
+    <input id="inLab" type="text" autocomplete="off" placeholder="The ID you were given">
+    <div class="err" id="joinErr"></div>
+    <div class="row"><span></span><button id="btnJoin">Start</button></div>
+  </section>
+
+  <!-- instructions -->
+  <section id="scrIntro" class="card hidden">
+    <div id="introBody"></div>
+    <div class="err" id="introErr"></div>
+    <div class="row"><button class="ghost" id="btnBack">Back</button><div class="dots" id="dots"></div><button id="btnNext">Next</button></div>
+  </section>
+
+  <!-- decision -->
+  <section id="scrPlay" class="card hidden">
+    <div class="roundhead"><span class="r">Round <span id="rNow"></span> <span class="muted">of <span id="rTot"></span></span></span>
+      <span class="muted">Total profit so far: <b id="cum"></b> points</span></div>
+    <p class="muted" style="margin-bottom:6px">Move your mouse over a box to see what is inside.</p>
+    <div class="grid" id="grid"></div>
+    <div class="orderbar">
+      <div class="inp"><label for="inOrder">How many units do you order for this round?</label>
+        <input id="inOrder" type="number" inputmode="numeric" step="1"></div>
+      <button id="btnOrder">Place order</button>
+    </div>
+    <div class="err" id="playErr"></div>
+  </section>
+
+  <!-- feedback -->
+  <section id="scrFb" class="card hidden fb">
+    <h2>Round <span id="fbRound"></span> result</h2>
+    <table>
+      <tr><td>You ordered</td><td id="fbQ"></td></tr>
+      <tr><td>Demand was</td><td id="fbD"></td></tr>
+      <tr><td>Units sold</td><td id="fbS"></td></tr>
+      <tr><td>Units left over</td><td id="fbL"></td></tr>
+      <tr><td>Customers you could not serve</td><td id="fbX"></td></tr>
+    </table>
+    <p>Profit this round: <span class="big" id="fbP"></span> points</p>
+    <p class="muted">Total profit so far: <b id="fbT"></b> points</p>
+    <div class="row"><span></span><button id="btnFbNext">Next round</button></div>
+  </section>
+
+  <!-- questionnaire -->
+  <section id="scrSurvey" class="card hidden">
+    <h2>A few last questions</h2>
+    <p>How much did each piece of information matter for your orders? (1 = not at all, 7 = very much)</p>
+    <div class="likert" id="likert"></div>
+    <label for="svStrategy">In a sentence or two, how did you decide how many units to order?</label>
+    <textarea id="svStrategy"></textarea>
+    <div class="q" id="svAid"><div class="qt" style="margin-top:14px">Did you use a calculator, pen and paper, or other help?</div>
+      <label><input type="radio" name="aid" value="no"> No</label>
+      <label><input type="radio" name="aid" value="yes"> Yes</label></div>
+    <div class="err" id="svErr"></div>
+    <div class="row"><span></span><button id="btnSurvey">Submit</button></div>
+  </section>
+
+  <!-- end -->
+  <section id="scrDone" class="card hidden">
+    <h2>Thank you!</h2>
+    <p>Your total profit over all rounds was <b id="doneProfit"></b> points.</p>
+    <p id="doneBonusP">Your bonus is <b id="doneBonus"></b>. It will be paid within a few days.</p>
+    <p id="doneRedirect">Click below to return to Prolific and confirm that you finished.</p>
+    <div class="row"><span></span><button id="btnComplete">Finish</button></div>
+  </section>
+</div>
+
+<script src="../config.js" onerror="void 0"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const cfg = window.NV_CONFIG || {};
+  const DEMO = q.get("demo") === "1" || !cfg.SUPABASE_URL || /YOUR-PROJECT/.test(cfg.SUPABASE_URL) || !cfg.SUPABASE_KEY;
+  const STORE = "mnv_study_v1";
+  const fmt = n => Math.round(Number(n)).toLocaleString("en-US");
+  const money = n => "$" + Number(n).toFixed(2);
+  const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt(Math.abs(n));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+  // ---------------- API: Supabase RPC, or a local demo engine ----------------
+  async function rpc(fn, args) {
+    if (DEMO) return demo[fn](args);
+    let last;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(cfg.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + fn, {
+          method: "POST",
+          headers: Object.assign({ "Content-Type": "application/json", apikey: cfg.SUPABASE_KEY },
+                                 /^eyJ/.test(cfg.SUPABASE_KEY) ? { Authorization: "Bearer " + cfg.SUPABASE_KEY } : {}),
+          body: JSON.stringify(args)
+        });
+        const body = await res.json().catch(() => null);
+        if (!res.ok) { const e = new Error((body && (body.message || body.hint)) || "Server error"); e.server = true; throw e; }
+        return body;
+      } catch (e) {
+        last = e; if (e.server) throw e;
+        await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+      }
+    }
+    throw new Error("Network error. Please check your connection and try again.");
+  }
+
+  // Mirrors news_schema.sql with the default study settings
+  const demo = (() => {
+    const S = { price: 20, salvage: 4, cost_high_cr: 8, cost_low_cr: 16, demand_min: 0, demand_max: 200, n_rounds: +q.get("rounds") || 30,
+                bonus_per_1000_high: 0.075, bonus_per_1000_low: 0.65, bonus_cap: 3, require_hover: true };
+    S.demand = Array.from({ length: S.n_rounds }, () => S.demand_min + Math.floor(Math.random() * (S.demand_max - S.demand_min + 1)));
+    let P = null;
+    const state = () => ({
+      participant_id: "demo", token: "demo", study_code: "DEMO", arm: P.arm, n_rounds: S.n_rounds, price: S.price,
+      unit_cost: P.unit_cost, salvage: S.salvage, demand_min: S.demand_min, demand_max: S.demand_max,
+      mean_demand: (S.demand_min + S.demand_max) / 2, box_order: P.box_order,
+      bonus_per_1000: P.arm === "high" ? S.bonus_per_1000_high : S.bonus_per_1000_low, bonus_cap: S.bonus_cap,
+      require_hover: q.get("touch") === "1" ? false : S.require_hover, is_open: true, intro_done: P.intro_done,
+      survey_done: !!P.survey, finished: !!P.finished, total_profit: P.total_profit ?? null, bonus: P.bonus ?? null,
+      completion_url: P.finished ? "about:blank" : null, history: P.history.slice()
+    });
+    return {
+      mnv_join() {
+        const arm = ["low", "high"].includes(q.get("arm")) ? q.get("arm") : (Math.random() < .5 ? "low" : "high");
+        const boxes = ["price","cost","salvage","mean","range","history"];
+        for (let i = boxes.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [boxes[i], boxes[j]] = [boxes[j], boxes[i]]; }
+        P = { arm, unit_cost: arm === "high" ? S.cost_high_cr : S.cost_low_cr, box_order: boxes, history: [], intro_done: false };
+        return state();
+      },
+      mnv_resume() { if (!P) throw new Error("Saved session not found"); return state(); },
+      mnv_intro_done() { P.intro_done = true; },
+      mnv_submit(a) {
+        console.log("[demo] submit " + JSON.stringify(a));
+        const r = a.p_round, Q = a.p_order;
+        if (r <= P.history.length) return state();
+        const d = S.demand[r - 1], sales = Math.min(Q, d);
+        P.history.push({ round: r, order_qty: Q, demand: d, sales, leftover: Math.max(Q - d, 0), shortage: Math.max(d - Q, 0),
+                         profit: S.price * sales + S.salvage * Math.max(Q - d, 0) - P.unit_cost * Q });
+        if (r === S.n_rounds) {
+          P.finished = true; P.total_profit = P.history.reduce((s, h) => s + h.profit, 0);
+          const rate = P.arm === "high" ? S.bonus_per_1000_high : S.bonus_per_1000_low;
+          P.bonus = Math.min(S.bonus_cap, Math.max(0, Math.round(P.total_profit * rate / 10) / 100));
+        }
+        return state();
+      },
+      mnv_survey(a) { console.log("[demo] survey", a.p_answers); P.survey = a.p_answers; return state(); }
+    };
+  })();
+
+  // ---------------- state ----------------
+  let G = null;                                     // state returned by the server
+  const show = id => { for (const s of ["scrMsg","scrJoin","scrIntro","scrPlay","scrFb","scrSurvey","scrDone"]) $(s).classList.toggle("hidden", s !== id); window.scrollTo(0, 0); };
+  const msg = t => { $("msgText").innerHTML = t; show("scrMsg"); };
+  const save = () => { if (!DEMO && G) localStorage.setItem(STORE + ":" + G.study_code, JSON.stringify({ id: G.participant_id, token: G.token })); };
+  const hasHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  // ---------------- the six information boxes ----------------
+  const BOX = {
+    price:   { label: "Selling price",  value: g => `${fmt(g.price)} points<small>for each unit sold</small>` },
+    cost:    { label: "Unit cost",      value: g => `${fmt(g.unit_cost)} points<small>for each unit ordered</small>` },
+    salvage: { label: "Salvage value",  value: g => `${fmt(g.salvage)} points<small>for each unsold unit</small>` },
+    mean:    { label: "Average demand", value: g => `${fmt(g.mean_demand)} units<small>per round</small>` },
+    range:   { label: "Demand range",   value: g => `${fmt(g.demand_min)} to ${fmt(g.demand_max)}<small>units, all equally likely</small>` },
+    history: { label: "Past rounds",    value: g => {
+      const h = g.history.slice(-4);
+      if (!h.length) return `<span style="font-size:14px;font-weight:500">No rounds yet</span>`;
+      return `<table class="hist"><tr><th>Rnd</th><th>Order</th><th>Dem.</th><th>Profit</th></tr>` +
+        h.map(x => `<tr><td>${x.round}</td><td>${x.order_qty}</td><td>${x.demand}</td><td>${signed(x.profit)}</td></tr>`).join("") + `</table>`;
+    } }
+  };
+
+  // Mouselab: a value is put into the page only while its box is open, so it can't
+  // be read by searching or selecting the page. Each opening is logged as
+  // {box, pos, t0, t1, dev} in ms since the start of the round.
+  // a tap outside an open box closes it (touch devices only; a mouse closes boxes on leave)
+  const activeMLs = new Map();
+  document.addEventListener("pointerdown", e => {
+    if (e.pointerType === "touch") for (const m of activeMLs.values()) if (m.isOutside(e.target)) m.close();
+  });
+  function Mouselab(container, items, opts) {
+    const events = []; let open = null; let t0 = 0; const start = performance.now();
+    const now = () => Math.round(performance.now() - start);
+    container.innerHTML = "";
+    const els = items.map((it, i) => {
+      const el = document.createElement("div");
+      el.className = "box"; el.dataset.key = it.key;
+      el.innerHTML = `<div class="lbl">${esc(it.label)}</div><div class="val"></div>`;
+      container.appendChild(el);
+      const openIt = dev => {
+        if (open === el) return; closeIt();
+        open = el; t0 = now(); el.classList.add("open");
+        el.querySelector(".val").innerHTML = it.html();
+        open.dev = dev; open.pos = i + 1;
+        if (opts.onOpen) opts.onOpen(it.key);
+      };
+      el.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") openIt(e.pointerType); });
+      el.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") closeIt(); });
+      el.addEventListener("pointerdown", e => { if (e.pointerType === "touch") { if (open === el) closeIt(); else openIt("touch"); } });
+      return el;
+    });
+    function closeIt() {
+      if (!open) return;
+      const el = open; open = null;
+      el.classList.remove("open"); el.querySelector(".val").innerHTML = "";
+      events.push({ box: el.dataset.key, pos: el.pos, t0, t1: Math.max(t0, now()), dev: el.dev || "mouse" });
+    }
+    const api = { events, close: closeIt, elapsed: now, els, isOutside: t => open && !open.contains(t) };
+    activeMLs.set(container, api);
+    return api;
+  }
+
+  // ---------------- instructions ----------------
+  function pages() {
+    const g = G, rate = g.bonus_per_1000, bonusOn = rate > 0;
+    return [
+      { html: `<h2>About this study</h2>
+        <p>This is a study about decision making, run by a university research team. It takes about 20 minutes.</p>
+        <p>You will run a small shop for ${g.n_rounds} rounds. In each round you decide how many units of a product to order.
+        ${bonusOn ? "Besides the fixed payment, you can earn a bonus that depends on how well you do." : ""}</p>
+        <p class="muted">Your answers are anonymous and are used for research only. You can stop at any time by closing this window.
+        By clicking Next you agree to take part.</p>` },
+      { html: `<h2>Your task</h2>
+        <p>Each round you order units <b>before</b> you know how many customers will come (the <b>demand</b>).</p>
+        <ul class="tight">
+          <li>You pay the <b>unit cost</b> for every unit you order.</li>
+          <li>You earn the <b>selling price</b> for every unit you sell. You can sell at most as many units as there is demand.</li>
+          <li>Units you do not sell are sold off at the <b>salvage value</b>.</li>
+          <li>Customers you cannot serve are lost. Nothing carries over to the next round.</li>
+        </ul>
+        <div class="formula">Profit = selling price × units sold + salvage value × units left over − unit cost × units ordered</div>
+        <p>Demand is random and changes from round to round. Each round, every whole number in the <b>demand range</b> is equally likely,
+        and what happened in earlier rounds does not affect later ones.</p>
+        <p>The price, cost, salvage value and demand range are the <b>same in every round</b>.</p>` },
+      { html: `<h2>How you see the numbers</h2>
+        <p>The numbers are hidden in boxes. To see what is in a box, <b>move your mouse over it</b>.
+        The box closes when the mouse leaves it. You can open any box as often as you like, in any order.</p>
+        <p>Try it: open all three boxes below to continue.</p>
+        <div class="grid" id="practice"></div>
+        <p class="muted" id="practiceLeft"></p>`, check: () => practiceSeen.size >= 3 ? "" : "Please open all three boxes first.", after: setupPractice },
+      { html: `<h2>Profit and ${bonusOn ? "bonus" : "results"}</h2>
+        <p>Profit is counted in points. A round can end with a loss (negative points), for example if you order many units that you do not sell.</p>
+        <p>After each round you will see the demand and your profit. The screen with the boxes also has a box called <b>Past rounds</b> with your recent results.</p>
+        ${bonusOn ? `<p>Your <b>bonus</b> is <b>${money(rate)} for every 1,000 points</b> of total profit over all ${g.n_rounds} rounds
+          (at most ${money(g.bonus_cap)}). If your total profit is below zero, the bonus is $0.</p>` : ""}
+        <p>On the next page there are a few questions to check the instructions are clear.</p>` },
+      { html: `<h2>Check your understanding</h2>` + QUIZ.map((x, i) => `<div class="q" id="q${i}"><div class="qt">${i + 1}. ${x.q}</div>` +
+          x.a.map((t, j) => `<label><input type="radio" name="q${i}" value="${j}"> ${t}</label>`).join("") + `</div>`).join(""),
+        check: checkQuiz, next: "Start round 1" }
+    ];
+  }
+  const QUIZ = [
+    { q: "How do you see the selling price, cost and other numbers?", a: ["They are always shown on the screen", "By moving the mouse over a box", "They are shown only after I order"], ok: 1 },
+    { q: "You order more units than the demand. What happens to the extra units?", a: ["They are sold off at the salvage value", "They carry over to the next round", "They are sold at the selling price"], ok: 0 },
+    { q: "Do the price, cost, salvage value and demand range change between rounds?", a: ["Yes, they change every round", "No, they are the same in every round"], ok: 1 },
+    { q: "Does the demand change between rounds?", a: ["No, it is always the same", "Yes, it is random each round, within the demand range"], ok: 1 }
+  ];
+  let quizErrors = 0, page = 0, introStart = 0, practiceSeen = new Set();
+  function checkQuiz() {
+    let bad = 0;
+    QUIZ.forEach((x, i) => {
+      const v = document.querySelector(`input[name=q${i}]:checked`);
+      const wrong = !v || +v.value !== x.ok; $("q" + i).classList.toggle("wrong", wrong); if (wrong) bad++;
+    });
+    if (bad) { quizErrors += bad; return `${bad} answer${bad > 1 ? "s are" : " is"} not right yet (marked in red). Please read again and correct ${bad > 1 ? "them" : "it"}.`; }
+    return "";
+  }
+  function setupPractice() {
+    const fruit = [["Fruit", "Apple"], ["Colour", "Green"], ["Animal", "Horse"]];
+    Mouselab($("practice"), fruit.map(([l, v], i) => ({ key: "p" + i, label: l, html: () => v })), {
+      onOpen: k => { practiceSeen.add(k); $("practiceLeft").textContent = practiceSeen.size < 3 ? `Opened ${practiceSeen.size} of 3.` : "Well done."; }
+    });
+    $("practice").classList.add("three");
+  }
+  function renderPage() {
+    const P = pages(), pg = P[page];
+    $("introBody").innerHTML = pg.html; $("introErr").textContent = "";
+    if (pg.after) pg.after();
+    $("btnBack").style.visibility = page ? "visible" : "hidden";
+    $("btnNext").textContent = pg.next || "Next";
+    $("dots").innerHTML = P.map((_, i) => `<i class="${i === page ? "on" : ""}"></i>`).join("");
+    window.scrollTo(0, 0);
+  }
+  $("btnBack").onclick = () => { if (page) { page--; renderPage(); } };
+  $("btnNext").onclick = async () => {
+    const P = pages(), pg = P[page];
+    const e = pg.check ? pg.check() : ""; if (e) { $("introErr").textContent = e; return; }
+    if (page < P.length - 1) { page++; renderPage(); return; }
+    $("btnNext").disabled = true;
+    try { await rpc("mnv_intro_done", { p_participant: G.participant_id, p_token: G.token, p_ms: Math.round(performance.now() - introStart), p_quiz_errors: quizErrors });
+          G.intro_done = true; route(); }
+    catch (err) { $("introErr").textContent = err.message; }
+    finally { $("btnNext").disabled = false; }
+  };
+
+  // ---------------- decision round ----------------
+  let ML = null, blurMs = 0, blurN = 0, blurAt = null, busy = false;
+  const cum = () => G.history.reduce((s, h) => s + h.profit, 0);
+  function startRound() {
+    const r = G.history.length + 1;
+    $("rNow").textContent = r; $("rTot").textContent = G.n_rounds; $("cum").textContent = signed(cum());
+    $("inOrder").value = ""; $("inOrder").min = G.demand_min; $("inOrder").max = G.demand_max; $("playErr").textContent = "";
+    show("scrPlay");
+    blurMs = 0; blurN = 0; blurAt = document.hasFocus() && !document.hidden ? null : performance.now();
+    ML = Mouselab($("grid"), G.box_order.map(k => ({ key: k, label: BOX[k].label, html: () => BOX[k].value(G) })), {});
+  }
+  function lostFocus() { if (!ML || $("scrPlay").classList.contains("hidden")) return; ML.close(); if (blurAt === null) { blurAt = performance.now(); blurN++; } }
+  function gotFocus() { if (blurAt !== null) { blurMs += performance.now() - blurAt; blurAt = null; } }
+  window.addEventListener("blur", lostFocus); window.addEventListener("focus", gotFocus);
+  document.addEventListener("visibilitychange", () => document.hidden ? lostFocus() : gotFocus());
+
+  async function placeOrder() {
+    if (busy) return;
+    const raw = $("inOrder").value.trim(), v = Number(raw);
+    if (raw === "" || !Number.isInteger(v) || v < G.demand_min || v > G.demand_max) {
+      $("playErr").textContent = `Please enter a whole number from ${G.demand_min} to ${G.demand_max}.`; return;
+    }
+    ML.close(); gotFocus();
+    const round = G.history.length + 1;
+    busy = true; $("btnOrder").disabled = true; $("playErr").textContent = "";
+    try {
+      G = await rpc("mnv_submit", { p_participant: G.participant_id, p_token: G.token, p_round: round, p_order: v,
+                                    p_decision_ms: ML.elapsed(), p_events: ML.events, p_blur_ms: Math.round(blurMs), p_blur_n: blurN });
+      showFeedback(G.history[round - 1]);
+    } catch (err) { $("playErr").textContent = err.message + " Your order was not saved yet; please click Place order again."; }
+    finally { busy = false; $("btnOrder").disabled = false; }
+  }
+  $("btnOrder").onclick = placeOrder;
+  $("inOrder").addEventListener("keydown", e => { if (e.key === "Enter") placeOrder(); });
+
+  function showFeedback(h) {
+    $("fbRound").textContent = h.round; $("fbQ").textContent = fmt(h.order_qty); $("fbD").textContent = fmt(h.demand);
+    $("fbS").textContent = fmt(h.sales); $("fbL").textContent = fmt(h.leftover); $("fbX").textContent = fmt(h.shortage);
+    $("fbP").textContent = signed(h.profit); $("fbP").className = "big " + (h.profit < 0 ? "neg" : "pos");
+    $("fbT").textContent = signed(cum());
+    $("btnFbNext").textContent = h.round >= G.n_rounds ? "Continue" : "Next round";
+    show("scrFb");
+  }
+  $("btnFbNext").onclick = () => route();
+
+  // ---------------- questionnaire ----------------
+  const SV = ["price", "cost", "salvage", "mean", "range", "history"];
+  $("likert").innerHTML = `<span></span>` + [1,2,3,4,5,6,7].map(n => `<span class="h">${n}</span>`).join("") +
+    SV.map(k => `<span>${BOX[k].label}</span>` + [1,2,3,4,5,6,7].map(n => `<input type="radio" name="lk_${k}" value="${n}" aria-label="${BOX[k].label} ${n}">`).join("")).join("");
+  $("btnSurvey").onclick = async () => {
+    const ans = {};
+    for (const k of SV) { const v = document.querySelector(`input[name=lk_${k}]:checked`); if (!v) { $("svErr").textContent = "Please rate every item."; return; } ans["imp_" + k] = +v.value; }
+    const aid = document.querySelector("input[name=aid]:checked"); if (!aid) { $("svErr").textContent = "Please answer the last question."; return; }
+    ans.strategy = $("svStrategy").value.trim().slice(0, 2000); ans.used_aid = aid.value;
+    $("btnSurvey").disabled = true;
+    try { G = await rpc("mnv_survey", { p_participant: G.participant_id, p_token: G.token, p_answers: ans }); route(); }
+    catch (err) { $("svErr").textContent = err.message; }
+    finally { $("btnSurvey").disabled = false; }
+  };
+
+  // ---------------- end ----------------
+  function showDone() {
+    $("doneProfit").textContent = signed(G.total_profit);
+    $("doneBonusP").classList.toggle("hidden", !(G.bonus_per_1000 > 0));
+    $("doneBonus").textContent = money(G.bonus || 0);
+    const url = G.completion_url;
+    const prolific = /prolific/.test(url || "");
+    $("doneRedirect").textContent = prolific ? "Click Finish to return to Prolific and confirm that you finished." : "You can now close this window.";
+    $("btnComplete").classList.toggle("hidden", !url || !/^https?:/.test(url));
+    $("btnComplete").onclick = () => { localStorage.removeItem(STORE + ":" + G.study_code); location.href = url; };
+    show("scrDone");
+  }
+
+  // ---------------- routing ----------------
+  function route() {
+    if (G.require_hover && !hasHover()) {
+      msg("<b>This study needs a computer with a mouse or touchpad.</b><br>Please open the same link on a laptop or desktop computer. Phones and tablets are not supported.");
+      return;
+    }
+    if (!G.intro_done) { introStart = performance.now(); page = 0; show("scrIntro"); renderPage(); return; }
+    if (!G.finished) { if (!G.is_open) { msg("This study is closed. Thank you for your interest."); return; } startRound(); return; }
+    if (!G.survey_done) { show("scrSurvey"); return; }
+    showDone();
+  }
+
+  async function boot() {
+    if (DEMO) $("demoBanner").classList.remove("hidden");
+    if (!hasHover() && q.get("touch") !== "1") {
+      // block early on phones; the study setting is checked again in route()
+      msg("<b>This study needs a computer with a mouse or touchpad.</b><br>Please open the same link on a laptop or desktop computer. Phones and tablets are not supported.");
+      if (!DEMO) return;
+    }
+    const code = (q.get("s") || q.get("study") || "").toUpperCase();
+    const pid = q.get("PROLIFIC_PID");
+    // Prolific: joining again with the same ID resumes on the server. Lab: resume from this browser.
+    if (code && !pid && !DEMO) {
+      const saved = JSON.parse(localStorage.getItem(STORE + ":" + code) || "null");
+      if (saved) { try { G = await rpc("mnv_resume", { p_participant: saved.id, p_token: saved.token }); route(); return; }
+                   catch (_) { localStorage.removeItem(STORE + ":" + code); } }
+    }
+    if (pid || DEMO) {
+      try {
+        G = await rpc("mnv_join", { p_code: code || "DEMO", p_prolific_pid: pid || "demo", p_prolific_study: q.get("STUDY_ID"),
+                                    p_prolific_session: q.get("SESSION_ID"), p_lab_id: null,
+                                    p_user_agent: navigator.userAgent, p_screen: screen.width + "x" + screen.height });
+        save(); route();
+      } catch (err) { msg(esc(err.message)); }
+      return;
+    }
+    // lab: ask for the participant ID (and the study code if the link has none)
+    $("codeWrap").classList.toggle("hidden", !!code); $("inCode").value = code;
+    show("scrJoin");
+  }
+  $("btnJoin").onclick = async () => {
+    const code = $("inCode").value.trim().toUpperCase(), lab = $("inLab").value.trim();
+    if (!code || !lab) { $("joinErr").textContent = "Please fill in both fields."; return; }
+    $("btnJoin").disabled = true;
+    try {
+      G = await rpc("mnv_join", { p_code: code, p_prolific_pid: null, p_prolific_study: null, p_prolific_session: null, p_lab_id: lab,
+                                  p_user_agent: navigator.userAgent, p_screen: screen.width + "x" + screen.height });
+      save(); route();
+    } catch (err) { $("joinErr").textContent = err.message; }
+    finally { $("btnJoin").disabled = false; }
+  };
+  boot();
+})();
+</script>
+</body>
+</html>

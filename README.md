@@ -14,6 +14,9 @@ and export the data or query it with SQL.
 > **Also in this repository:** [`fsa/`](fsa/README.md) — the FSA allocation simulation (Flexible Spending
 > Accounts and the Newsvendor Model), a web version of the Excel/VBA experiment. It shares this site, `config.js`
 > and Supabase project; run `fsa/fsa_schema.sql` once to add its tables.
+>
+> **Also:** [`news/`](news/README.md) — a Mouselab attention study (critical ratio 0.25 vs 0.75, hidden
+> parameter boxes, Prolific-ready). Run `news/news_schema.sql` once to add its tables.
 
 **Try it first, without any setup.** Open `index.html` or `admin.html` straight from the folder. Without keys in
 `config.js`, both pages run in **demo mode**: the game works but nothing is saved, and the dashboard
