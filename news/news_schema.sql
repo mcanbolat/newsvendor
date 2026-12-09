@@ -129,7 +129,7 @@ create index if not exists mnv_events_part_idx on public.mnv_events (participant
 --  Helpers
 -- ---------------------------------------------------------------------
 create or replace function public.mnv_cr(s public.mnv_studies, p_arm text)
-returns numeric language sql immutable as $$
+returns numeric language sql immutable set search_path = public as $$
   select (s.price - case when p_arm = 'high' then s.cost_high_cr else s.cost_low_cr end)::numeric
          / (s.price - s.salvage)
 $$;
@@ -137,14 +137,14 @@ $$;
 -- Q* for demand uniform on the integers demand_min..demand_max
 -- (smallest Q with F(Q) ≥ CR).
 create or replace function public.mnv_qstar(s public.mnv_studies, p_arm text)
-returns int language sql immutable as $$
+returns int language sql immutable set search_path = public as $$
   select greatest(s.demand_min,
          ceil(mnv_cr(s, p_arm) * (s.demand_max - s.demand_min + 1) - 1 + s.demand_min)::int)
 $$;
 
 -- Draw the demand sequence when a study is created
 create or replace function public._mnv_draw_demand()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   if new.demand is null or cardinality(new.demand) = 0 then
     select array_agg(new.demand_min + floor(random() * (new.demand_max - new.demand_min + 1))::int)
@@ -435,6 +435,8 @@ revoke execute on function public.mnv_intro_done(uuid, uuid, int, int)          
 revoke execute on function public.mnv_submit(uuid, uuid, int, int, int, jsonb, int, int)  from public;
 revoke execute on function public.mnv_survey(uuid, uuid, jsonb)                           from public;
 revoke execute on function public._mnv_state(uuid)                                        from public, anon, authenticated;
+revoke execute on function public._mnv_lock_params()  from public, anon, authenticated;
+revoke execute on function public._mnv_draw_demand() from public, anon, authenticated;
 grant execute on function public.mnv_join(text, text, text, text, text, text, text)  to anon, authenticated;
 grant execute on function public.mnv_resume(uuid, uuid)                                 to anon, authenticated;
 grant execute on function public.mnv_intro_done(uuid, uuid, int, int)                   to anon, authenticated;
@@ -499,6 +501,7 @@ from mnv_events e
 join mnv_participants p on p.id = e.participant_id
 join mnv_studies s on s.id = p.study_id;
 
+revoke all on public.v_mnv_decisions, public.v_mnv_participants, public.v_mnv_events from anon;
 grant select on public.v_mnv_decisions, public.v_mnv_participants, public.v_mnv_events to authenticated;
 grant select, insert, update, delete on public.mnv_studies to authenticated;
 grant select, delete on public.mnv_participants to authenticated;
