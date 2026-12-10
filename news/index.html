@@ -46,6 +46,7 @@
   .info .box{border-color:var(--rule);height:auto;min-height:132px}
   .info .box .lbl{background:var(--soft);color:var(--ink)}
   .info .box .val{background:#fff}
+  .info.six{grid-template-columns:repeat(3,1fr)}
   .box{border:2px solid var(--cover);border-radius:10px;background:#fff;height:132px;display:flex;flex-direction:column;overflow:hidden;cursor:default}
   .box .lbl{background:var(--cover);color:#fff;font-weight:600;font-size:14px;text-align:center;padding:6px 8px;letter-spacing:.2px}
   .box .val{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px 10px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
@@ -105,7 +106,7 @@
     <div class="roundhead"><span class="r">Round <span id="rNow"></span> <span class="muted">of <span id="rTot"></span></span></span>
       <span class="muted">Total profit so far: <b id="cum"></b></span></div>
     <div class="info" id="info"></div>
-    <p class="muted" style="margin-bottom:6px">Move your mouse over a box to see what is inside.</p>
+    <p class="muted" id="gridHint" style="margin-bottom:6px">Move your mouse over a box to see what is inside.</p>
     <div class="grid" id="grid"></div>
     <div class="orderbar">
       <label for="inOrder">Units to order this round:</label>
@@ -210,7 +211,7 @@
       mean_demand: MNV.mean(S), dist: S.dist, demand_sd: S.dist === "normal" ? S.demand_sd : null,
       demand_mode: S.dist === "triangular" ? S.demand_mode : null, box_order: P.box_order,
       bonus_per_1000: P.arm === "high" ? S.bonus_per_1000_high : S.bonus_per_1000_low, bonus_cap: S.bonus_cap,
-      require_hover: q.get("touch") === "1" ? false : S.require_hover, is_open: true, intro_done: P.intro_done,
+      require_hover: q.get("touch") === "1" ? false : S.require_hover, show_params: q.get("visible") === "1", is_open: true, intro_done: P.intro_done,
       survey_done: !!P.survey, finished: !!P.finished, total_profit: P.total_profit ?? null, bonus: P.bonus ?? null,
       completion_url: P.finished ? "about:blank" : null, history: P.history.slice()
     });
@@ -330,6 +331,9 @@
         <p>Demand is random and changes from round to round. The <b>average demand</b> and <b>demand range</b> tell you which
         values are possible and how likely they are. What happened in earlier rounds does not affect later ones.</p>
         <p>The price, cost, salvage value and how demand is spread are the <b>same in every round</b>.</p>` },
+      g.show_params ? { html: `<h2>How you see the numbers</h2>
+        <p>The <b>selling price</b>, <b>unit cost</b>, <b>salvage value</b>, <b>average demand</b>, <b>demand range</b>
+        and your <b>past rounds</b> are all shown on the screen while you decide.</p>` } :
       { html: `<h2>How you see the numbers</h2>
         <p>The <b>average demand</b>, the <b>demand range</b> and your <b>past rounds</b> are always shown on the screen.</p>
         <p>The <b>selling price</b>, <b>unit cost</b> and <b>salvage value</b> are hidden in boxes. To see what is in a box,
@@ -373,6 +377,7 @@
   }
   function renderPage() {
     const P = pages(), pg = P[page];
+    QUIZ[0].ok = G.show_params ? 0 : 1;
     $("introBody").innerHTML = pg.html; $("introErr").textContent = "";
     if (pg.after) pg.after();
     $("btnBack").style.visibility = page ? "visible" : "hidden";
@@ -404,8 +409,12 @@
     // keep the participant's shuffled order of the hidden boxes; older 6-box orders are filtered
     const order = (G.box_order || []).filter(k => HIDDEN.includes(k));
     for (const k of HIDDEN) if (!order.includes(k)) order.push(k);
-    $("info").innerHTML = SHOWN.map(k => `<div class="box"><div class="lbl">${esc(BOX[k].label)}</div><div class="val">${BOX[k].value(G)}</div></div>`).join("");
-    ML = Mouselab($("grid"), order.map(k => ({ key: k, label: BOX[k].label, html: () => BOX[k].value(G) })), {});
+    // control condition: everything is shown, no Mouselab boxes and no box events
+    const shown = G.show_params ? HIDDEN.concat(SHOWN) : SHOWN;
+    $("gridHint").classList.toggle("hidden", !!G.show_params);
+    $("info").classList.toggle("six", !!G.show_params);
+    $("info").innerHTML = shown.map(k => `<div class="box"><div class="lbl">${esc(BOX[k].label)}</div><div class="val">${BOX[k].value(G)}</div></div>`).join("");
+    ML = Mouselab($("grid"), (G.show_params ? [] : order).map(k => ({ key: k, label: BOX[k].label, html: () => BOX[k].value(G) })), {});
   }
   function lostFocus() { if (!ML || $("scrPlay").classList.contains("hidden")) return; ML.close(); if (blurAt === null) { blurAt = performance.now(); blurN++; } }
   function gotFocus() { if (blurAt !== null) { blurMs += performance.now() - blurAt; blurAt = null; } }

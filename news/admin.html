@@ -109,6 +109,7 @@
           <label>Bonus cap ($)</label><input name="bonus_cap" type="number" min="0" step="0.01" value="3.00">
           <label>Completion URL</label><input name="completion_url" value="https://app.prolific.com/submissions/complete?cc=XXXXXXX">
         </fieldset>
+        <label class="chk"><input name="show_params" type="checkbox"> Control condition: show price, cost and salvage openly (no hidden boxes)</label>
         <label class="chk"><input name="require_hover" type="checkbox" checked> Require a mouse or touchpad (block phones)</label>
         <div class="preview" id="preview"></div>
         <button class="full" type="submit">Create study</button>
@@ -265,7 +266,8 @@ function studyRowFromForm() {
     dist: F.get("dist"), demand_mean: F.get("dist") === "normal" ? n("demand_mean") : null, demand_sd: F.get("dist") === "normal" ? n("demand_sd") : null,
     demand_mode: F.get("dist") === "triangular" ? n("demand_mode") : null,
     bonus_per_1000_high: n("bonus_per_1000_high"), bonus_per_1000_low: n("bonus_per_1000_low"), bonus_cap: n("bonus_cap"),
-    completion_url: String(F.get("completion_url")).trim(), require_hover: F.get("require_hover") === "on" };
+    completion_url: String(F.get("completion_url")).trim(), require_hover: F.get("require_hover") === "on",
+    show_params: F.get("show_params") === "on" };
 }
 function preview() {
   const s = studyRowFromForm();
@@ -297,7 +299,7 @@ function select(id) {
   $("toggleOpen").textContent = cur.is_open ? "Close study" : "Reopen study";
   $("dSettings").innerHTML = `p = ${cur.price}, s = ${cur.salvage}, demand ${distText(cur)}, mean ${f(mu(cur), 1)}, ${cur.n_rounds} rounds ·
     CR-high: c = ${cur.cost_high_cr}, CR ${f(cr(cur, "high"), 3)}, Q* ${qstar(cur, "high")} · CR-low: c = ${cur.cost_low_cr}, CR ${f(cr(cur, "low"), 3)}, Q* ${qstar(cur, "low")} ·
-    arms: ${cur.arm_mode} · bonus $${cur.bonus_per_1000_high}/$${cur.bonus_per_1000_low} per $1,000 of game profit, cap $${cur.bonus_cap}`;
+    arms: ${cur.arm_mode} · ${cur.show_params ? "<b>price, cost, salvage visible (control)</b>" : "price, cost, salvage hidden"} · bonus $${cur.bonus_per_1000_high}/$${cur.bonus_per_1000_low} per $1,000 of game profit, cap $${cur.bonus_cap}`;
   const base = location.href.replace(/admin\.html.*$/, "").replace(/\?.*$/, "");
   $("linkProlific").textContent = `${base}?s=${cur.code}&PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}`;
   $("linkLab").textContent = `${base}?s=${cur.code}`;

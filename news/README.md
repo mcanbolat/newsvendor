@@ -43,6 +43,11 @@ and `news/admin.html?demo=1` (simulated data). Nothing is saved in demo mode.
 - **Prolific:** the link carries `PROLIFIC_PID`, `STUDY_ID` and `SESSION_ID`. The same PID coming back resumes where
   they left off (no second assignment). At the end, *Finish* sends them to your completion URL.
 - **Lab:** without a Prolific ID the page asks for a participant ID. The same ID resumes.
+- **Control condition (per study):** tick *Control condition: show price, cost and salvage openly* when creating a
+  study, and all six pieces of information are shown as plain panels with no hidden boxes. The instructions, quiz and
+  everything else stay the same; decision time and focus loss are still recorded, and no box openings are logged.
+  `params_visible` in the Decisions and Participants CSVs marks these rows. Run it as its own study code, or in parallel
+  with the hidden-box study, so both draw from the same platform and population.
 - **Order box:** only digits can be typed, and nothing above the top of the range.
 - **Phones and tablets are blocked** (Mouselab needs hover). Set the device requirement to *Desktop* in Prolific too.
 
