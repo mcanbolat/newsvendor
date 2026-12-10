@@ -2,8 +2,8 @@
 
 A between-subjects web experiment that tests whether pull-to-centre comes from **not looking at cost and salvage
 value** and focusing on mean demand. It measures attention without an eye tracker using the **Mouselab** method
-(Payne, Bettman & Johnson, 1988; web version MouselabWEB, Willemsen & Johnson, 2011): every number is hidden in a
-box and shows only while the mouse is over it. The page logs each opening with its open and close time.
+(Payne, Bettman & Johnson, 1988; web version MouselabWEB, Willemsen & Johnson, 2011): selling price, unit cost and
+salvage value are hidden in boxes and show only while the mouse is over them; demand information is always shown. The page logs each opening with its open and close time.
 
 It uses the same free stack and Supabase project as the game in the folder above:
 
@@ -25,13 +25,14 @@ and `news/admin.html?demo=1` (simulated data). Nothing is saved in demo mode.
   critical ratio CR = (p − c)/(p − s) of **0.25** or **0.75**. Only the unit cost differs between arms.
 - **Demand distribution (per study):** uniform, normal (mean and standard deviation, truncated to the range) or
   triangular (most likely value). Demand is always a whole number between the study's min and max. The *Demand range*
-  box shows the range plus a short description of the spread (for example "bell-shaped, standard deviation 30"), and
+  panel shows the range plus a short description of the spread (for example "bell-shaped, standard deviation 30"), and
   *Average demand* shows the distribution's mean. The database computes Q\* and the mean exactly for the rounded
   distribution, and draws the demand sequence from it.
 - **30 rounds**, feedback after each round (demand, units sold, left over, unmet demand, profit, running total).
-- **Six hidden boxes** in a 3 × 2 grid: Selling price · Unit cost · Salvage value · Average demand · Demand range ·
-  Past rounds (last 4 results). The grid position of each box is shuffled once per participant and stays fixed for
-  all 30 rounds, so position effects average out (check with query 9).
+- **Always shown:** Average demand · Demand range · Past rounds (last 4 results), in a row above the boxes.
+- **Three hidden boxes** in one row: Selling price · Unit cost · Salvage value. Their order is shuffled once per
+  participant and stays fixed for all 30 rounds, so position effects average out (check with query 9). Only these
+  three are logged; `dwell_/opens_` mean, range and history are 0 for rounds played with this layout.
 - A value is written into the page **only while its box is open**, so it can't be found by searching or selecting text.
 - Only one box can be open at a time. A box closes when the mouse leaves it, when the window loses focus, or when the
   order is placed.
@@ -42,8 +43,12 @@ and `news/admin.html?demo=1` (simulated data). Nothing is saved in demo mode.
 - **Prolific:** the link carries `PROLIFIC_PID`, `STUDY_ID` and `SESSION_ID`. The same PID coming back resumes where
   they left off (no second assignment). At the end, *Finish* sends them to your completion URL.
 - **Lab:** without a Prolific ID the page asks for a participant ID. The same ID resumes.
-- **Order box:** only digits can be typed, and nothing above the top of the range. Out-of-range messages don't
-  name any numbers, so the range is still learned only from its box.
+- **Control condition (per study):** tick *Control condition: show price, cost and salvage openly* when creating a
+  study, and all six pieces of information are shown as plain panels with no hidden boxes. The instructions, quiz and
+  everything else stay the same; decision time and focus loss are still recorded, and no box openings are logged.
+  `params_visible` in the Decisions and Participants CSVs marks these rows. Run it as its own study code, or in parallel
+  with the hidden-box study, so both draw from the same platform and population.
+- **Order box:** only digits can be typed, and nothing above the top of the range.
 - **Phones and tablets are blocked** (Mouselab needs hover). Set the device requirement to *Desktop* in Prolific too.
 
 ### Parameter values: these are assumptions, change them per study in the dashboard
@@ -93,7 +98,8 @@ Q\* and mean demand is small in the CR 0.75 arm. Pay bonuses with **Prolific bon
 
 - `ptc` = (order − Q\*) / (mean demand − Q\*): 0 = Q\*, 1 = mean demand.
 - `dwell_<box>`, `opens_<box>`: ms and number of openings per box in each round. `first_box`: first box opened.
-- `share_cost_salvage`: share of box-open time on cost + salvage. `share_demand`: on mean + range.
+- `share_cost_salvage`: share of box-open time on cost + salvage (out of price + cost + salvage with the 3-box layout).
+  `share_demand` is 0 with the 3-box layout, since demand information is always visible.
 - `decision_ms`: round start → order. `blur_ms`, `blur_n`: time and number of times the window lost focus.
 - Short openings (under ~200 ms) are usually the mouse passing over a box. Filter them in analysis with the events file.
 

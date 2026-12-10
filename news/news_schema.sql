@@ -11,13 +11,15 @@
 --     unit cost). Price, salvage value and demand are the same in both arms.
 --     Arms are filled by balanced randomisation on the server.
 --   * Process tracing with hidden information boxes (Mouselab / MouselabWEB,
---     Payne, Bettman & Johnson 1988; Willemsen & Johnson 2011). Six boxes:
---     price, cost, salvage, mean, range, history. The participant sees a
---     value only while the mouse is over its box. Every opening is logged
---     with open and close times (ms from the start of the round).
+--     Payne, Bettman & Johnson 1988; Willemsen & Johnson 2011). Three hidden
+--     boxes: price, cost, salvage. The participant sees a value only while
+--     the mouse is over its box. Every opening is logged with open and close
+--     times (ms from the start of the round). Average demand, demand range
+--     and past rounds are always shown (the mean/range/history columns stay
+--     for older data and are 0 for new rounds).
 --   * Demand is uniform, truncated normal or triangular (chosen per study),
 --     always whole units within [demand_min, demand_max].
---   * Box positions are shuffled once per participant on the server and
+--   * Hidden-box positions are shuffled once per participant on the server and
 --     stay fixed for all rounds.
 --   * The demand sequence is drawn once per study when it is created, so
 --     both arms face the same demand. It stays on the server.
@@ -74,6 +76,9 @@ alter table public.mnv_studies add column if not exists demand_mode numeric;
 alter table public.mnv_studies add column if not exists mean_demand numeric;
 alter table public.mnv_studies add column if not exists qstar_high  int;
 alter table public.mnv_studies add column if not exists qstar_low   int;
+-- Control condition: price, cost and salvage shown openly (no hidden boxes). Decision
+-- time and focus loss are still recorded; no box openings are logged.
+alter table public.mnv_studies add column if not exists show_params boolean not null default false;
 
 create table if not exists public.mnv_participants (
   id                  uuid primary key default gen_random_uuid(),
@@ -234,11 +239,11 @@ begin
   if exists (select 1 from mnv_participants where study_id = old.id) and
      (new.price, new.salvage, new.cost_high_cr, new.cost_low_cr, new.demand_min, new.demand_max,
       new.demand, new.arm_mode, new.bonus_per_1000_high, new.bonus_per_1000_low, new.bonus_cap,
-      new.dist, new.demand_mean, new.demand_sd, new.demand_mode)
+      new.dist, new.demand_mean, new.demand_sd, new.demand_mode, new.show_params)
      is distinct from
      (old.price, old.salvage, old.cost_high_cr, old.cost_low_cr, old.demand_min, old.demand_max,
       old.demand, old.arm_mode, old.bonus_per_1000_high, old.bonus_per_1000_low, old.bonus_cap,
-      old.dist, old.demand_mean, old.demand_sd, old.demand_mode) then
+      old.dist, old.demand_mean, old.demand_sd, old.demand_mode, old.show_params) then
     raise exception 'Settings are locked once participants have joined. Create a new study instead.';
   end if;
   new := _mnv_prepare(new);
@@ -274,6 +279,7 @@ returns json language sql stable security definer set search_path = public as $$
     'bonus_per_1000', case when p.arm = 'high' then s.bonus_per_1000_high else s.bonus_per_1000_low end,
     'bonus_cap',      s.bonus_cap,
     'require_hover',  s.require_hover,
+    'show_params',    s.show_params,
     'is_open',        s.is_open,
     'intro_done',     p.intro_ms is not null,
     'survey_done',    p.survey is not null,
@@ -337,7 +343,7 @@ begin
   values (s.id, pick,
           case when pick = 'high' then s.cost_high_cr else s.cost_low_cr end,
           (select array_agg(b order by random())
-             from unnest(array['price','cost','salvage','mean','range','history']) b),
+             from unnest(array['price','cost','salvage']) b),
           p_prolific_pid, left(nullif(trim(p_prolific_study), ''), 64),
           left(nullif(trim(p_prolific_session), ''), 64), p_lab_id,
           left(p_user_agent, 300), left(p_screen, 40))
@@ -539,7 +545,8 @@ select s.code as study_code, p.id as participant_id, p.prolific_pid, p.lab_id, p
              / nullif(d.dwell_price + d.dwell_cost + d.dwell_salvage + d.dwell_mean + d.dwell_range + d.dwell_history, 0), 4)
          as share_demand,
        array_position(p.box_order, 'cost') as pos_cost, array_position(p.box_order, 'salvage') as pos_salvage,
-       array_position(p.box_order, 'mean') as pos_mean
+       array_position(p.box_order, 'mean') as pos_mean,
+       s.show_params as params_visible
 from mnv_decisions d
 join mnv_participants p on p.id = d.participant_id
 join mnv_studies s on s.id = p.study_id
@@ -559,7 +566,8 @@ select s.code as study_code, p.id as participant_id, p.prolific_pid, p.prolific_
          as share_cost_salvage,
        round(avg((d.opens_cost > 0)::int), 3) as frac_rounds_cost_opened,
        round(avg((d.opens_salvage > 0)::int), 3) as frac_rounds_salvage_opened,
-       sum(d.blur_ms) as blur_ms, p.survey, p.user_agent, p.screen
+       sum(d.blur_ms) as blur_ms, p.survey, p.user_agent, p.screen,
+       s.show_params as params_visible
 from mnv_participants p
 join mnv_studies s on s.id = p.study_id
 left join mnv_decisions d on d.participant_id = p.id
