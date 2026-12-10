@@ -11,13 +11,15 @@
 --     unit cost). Price, salvage value and demand are the same in both arms.
 --     Arms are filled by balanced randomisation on the server.
 --   * Process tracing with hidden information boxes (Mouselab / MouselabWEB,
---     Payne, Bettman & Johnson 1988; Willemsen & Johnson 2011). Six boxes:
---     price, cost, salvage, mean, range, history. The participant sees a
---     value only while the mouse is over its box. Every opening is logged
---     with open and close times (ms from the start of the round).
+--     Payne, Bettman & Johnson 1988; Willemsen & Johnson 2011). Three hidden
+--     boxes: price, cost, salvage. The participant sees a value only while
+--     the mouse is over its box. Every opening is logged with open and close
+--     times (ms from the start of the round). Average demand, demand range
+--     and past rounds are always shown (the mean/range/history columns stay
+--     for older data and are 0 for new rounds).
 --   * Demand is uniform, truncated normal or triangular (chosen per study),
 --     always whole units within [demand_min, demand_max].
---   * Box positions are shuffled once per participant on the server and
+--   * Hidden-box positions are shuffled once per participant on the server and
 --     stay fixed for all rounds.
 --   * The demand sequence is drawn once per study when it is created, so
 --     both arms face the same demand. It stays on the server.
@@ -337,7 +339,7 @@ begin
   values (s.id, pick,
           case when pick = 'high' then s.cost_high_cr else s.cost_low_cr end,
           (select array_agg(b order by random())
-             from unnest(array['price','cost','salvage','mean','range','history']) b),
+             from unnest(array['price','cost','salvage']) b),
           p_prolific_pid, left(nullif(trim(p_prolific_study), ''), 64),
           left(nullif(trim(p_prolific_session), ''), 64), p_lab_id,
           left(p_user_agent, 300), left(p_screen, 40))

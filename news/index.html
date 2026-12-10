@@ -41,9 +41,14 @@
   /* ---------- Mouselab grid ---------- */
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:6px 0 18px;user-select:none;-webkit-user-select:none}
   .grid.three{grid-template-rows:auto}
+  /* always-visible demand information */
+  .info{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:14px;margin:0 0 14px}
+  .info .box{border-color:var(--rule);height:auto;min-height:132px}
+  .info .box .lbl{background:var(--soft);color:var(--ink)}
+  .info .box .val{background:#fff}
   .box{border:2px solid var(--cover);border-radius:10px;background:#fff;height:132px;display:flex;flex-direction:column;overflow:hidden;cursor:default}
   .box .lbl{background:var(--cover);color:#fff;font-weight:600;font-size:14px;text-align:center;padding:6px 8px;letter-spacing:.2px}
-  .box .val{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 10px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
+  .box .val{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px 10px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
             background:repeating-linear-gradient(45deg,#c9d3d1 0 8px,#bcc7c5 8px 16px)}
   .box .val .hint{font-size:12px;font-weight:500;color:#45514e}
   .box.open .val{background:var(--hl)}
@@ -99,6 +104,7 @@
   <section id="scrPlay" class="card hidden">
     <div class="roundhead"><span class="r">Round <span id="rNow"></span> <span class="muted">of <span id="rTot"></span></span></span>
       <span class="muted">Total profit so far: <b id="cum"></b></span></div>
+    <div class="info" id="info"></div>
     <p class="muted" style="margin-bottom:6px">Move your mouse over a box to see what is inside.</p>
     <div class="grid" id="grid"></div>
     <div class="orderbar">
@@ -211,7 +217,7 @@
     return {
       mnv_join() {
         const arm = ["low", "high"].includes(q.get("arm")) ? q.get("arm") : (Math.random() < .5 ? "low" : "high");
-        const boxes = ["price","cost","salvage","mean","range","history"];
+        const boxes = ["price","cost","salvage"];
         for (let i = boxes.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [boxes[i], boxes[j]] = [boxes[j], boxes[i]]; }
         P = { arm, unit_cost: arm === "high" ? S.cost_high_cr : S.cost_low_cr, box_order: boxes, history: [], intro_done: false };
         return state();
@@ -243,7 +249,11 @@
   const save = () => { if (!DEMO && G) localStorage.setItem(STORE + ":" + G.study_code, JSON.stringify({ id: G.participant_id, token: G.token })); };
   const hasHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-  // ---------------- the six information boxes ----------------
+  // ---------------- the six pieces of information ----------------
+  // Only price, cost and salvage are hidden Mouselab boxes. Average demand, demand range
+  // and past rounds are always shown. Values are read from G on every render, so they can
+  // later change from round to round.
+  const HIDDEN = ["price", "cost", "salvage"], SHOWN = ["mean", "range", "history"];
   const BOX = {
     price:   { label: "Selling price",  value: g => `$${fmt(g.price)}<small>for each unit sold</small>` },
     cost:    { label: "Unit cost",      value: g => `$${fmt(g.unit_cost)}<small>for each unit ordered</small>` },
@@ -321,14 +331,15 @@
         values are possible and how likely they are. What happened in earlier rounds does not affect later ones.</p>
         <p>The price, cost, salvage value and how demand is spread are the <b>same in every round</b>.</p>` },
       { html: `<h2>How you see the numbers</h2>
-        <p>The numbers are hidden in boxes. To see what is in a box, <b>move your mouse over it</b>.
-        The box closes when the mouse leaves it. You can open any box as often as you like, in any order.</p>
+        <p>The <b>average demand</b>, the <b>demand range</b> and your <b>past rounds</b> are always shown on the screen.</p>
+        <p>The <b>selling price</b>, <b>unit cost</b> and <b>salvage value</b> are hidden in boxes. To see what is in a box,
+        <b>move your mouse over it</b>. The box closes when the mouse leaves it. You can open any box as often as you like, in any order.</p>
         <p>Try it: open all three boxes below to continue.</p>
         <div class="grid" id="practice"></div>
         <p class="muted" id="practiceLeft"></p>`, check: () => practiceSeen.size >= 3 ? "" : "Please open all three boxes first.", after: setupPractice },
       { html: `<h2>Profit and ${bonusOn ? "bonus" : "results"}</h2>
         <p>Profit is counted in game dollars ($). A round can end with a loss (negative profit), for example if you order many units that you do not sell.</p>
-        <p>After each round you will see the demand and your profit. The screen with the boxes also has a box called <b>Past rounds</b> with your recent results.</p>
+        <p>After each round you will see the demand and your profit. The order screen also shows <b>Past rounds</b> with your recent results.</p>
         ${bonusOn ? `<p>Your <b>bonus</b> is <b>${money(rate)} in real money for every $1,000 of game profit</b>, based on your total profit over all ${g.n_rounds} rounds
           (at most ${money(g.bonus_cap)}). If your total profit is below zero, the bonus is $0.</p>` : ""}
         <p>On the next page there are a few questions to check the instructions are clear.</p>` },
@@ -338,7 +349,7 @@
     ];
   }
   const QUIZ = [
-    { q: "How do you see the selling price, cost and other numbers?", a: ["They are always shown on the screen", "By moving the mouse over a box", "They are shown only after I order"], ok: 1 },
+    { q: "How do you see the selling price, unit cost and salvage value?", a: ["They are always shown on the screen", "By moving the mouse over a box", "They are shown only after I order"], ok: 1 },
     { q: "You order more units than the demand. What happens to the extra units?", a: ["They are sold off at the salvage value", "They carry over to the next round", "They are sold at the selling price"], ok: 0 },
     { q: "Do the price, cost, salvage value and the way demand is spread change between rounds?", a: ["Yes, they change every round", "No, they are the same in every round"], ok: 1 },
     { q: "Does the demand change between rounds?", a: ["No, it is always the same", "Yes, it is random each round, within the demand range"], ok: 1 }
@@ -390,7 +401,11 @@
     $("inOrder").value = ""; lastOk = ""; $("playErr").textContent = "";
     show("scrPlay");
     blurMs = 0; blurN = 0; blurAt = document.hasFocus() && !document.hidden ? null : performance.now();
-    ML = Mouselab($("grid"), G.box_order.map(k => ({ key: k, label: BOX[k].label, html: () => BOX[k].value(G) })), {});
+    // keep the participant's shuffled order of the hidden boxes; older 6-box orders are filtered
+    const order = (G.box_order || []).filter(k => HIDDEN.includes(k));
+    for (const k of HIDDEN) if (!order.includes(k)) order.push(k);
+    $("info").innerHTML = SHOWN.map(k => `<div class="box"><div class="lbl">${esc(BOX[k].label)}</div><div class="val">${BOX[k].value(G)}</div></div>`).join("");
+    ML = Mouselab($("grid"), order.map(k => ({ key: k, label: BOX[k].label, html: () => BOX[k].value(G) })), {});
   }
   function lostFocus() { if (!ML || $("scrPlay").classList.contains("hidden")) return; ML.close(); if (blurAt === null) { blurAt = performance.now(); blurN++; } }
   function gotFocus() { if (blurAt !== null) { blurMs += performance.now() - blurAt; blurAt = null; } }
@@ -414,8 +429,7 @@
     finally { busy = false; $("btnOrder").disabled = false; }
   }
   $("btnOrder").onclick = placeOrder;
-  // Only whole numbers up to the top of the demand range can be typed. The message names no
-  // numbers, so the range is still learned only from its box.
+  // Only whole numbers up to the top of the demand range can be typed.
   let lastOk = "";
   $("inOrder").addEventListener("input", () => {
     const el = $("inOrder"), digits = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
